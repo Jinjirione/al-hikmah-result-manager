@@ -289,8 +289,8 @@ footer{padding-block:18px 26px;color:var(--muted);font-size:.85rem;border-top:1p
         <h2 id="slTitle" tabindex="-1">Staff login</h2>
         <p class="hint">Sign in to enter and update student scores.</p>
         <div class="field">
-          <label for="user">Username</label>
-          <input class="input" id="user" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
+          <label for="user">Email address</label>
+          <input class="input" id="user" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
         </div>
         <div class="field">
           <label for="pass">Password</label>
@@ -298,9 +298,7 @@ footer{padding-block:18px 26px;color:var(--muted);font-size:.85rem;border-top:1p
         </div>
         <div class="notice err" id="loginErr" role="alert" hidden></div>
         <button class="btn btn-primary" type="submit">Login</button>
-        <div class="notice demo">
-          <span><span class="tag">Demo</span> Username <b>staff</b>, password <b>portal2026</b>.</span>
-        </div>
+        <p class="hint">Use the email address and password provided by the school administrator.</p>
       </form>
     </section>
 
@@ -323,6 +321,8 @@ footer{padding-block:18px 26px;color:var(--muted);font-size:.85rem;border-top:1p
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
 <script>
 (function(){
   var $=function(s,r){return (r||document).querySelector(s)};
@@ -336,8 +336,12 @@ footer{padding-block:18px 26px;color:var(--muted);font-size:.85rem;border-top:1p
   var YEARS=[];for(var y=2024;y<2036;y++)YEARS.push(y+'/'+(y+1));
   var MON=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
 
-  var authed=false;
-  try{authed=sessionStorage.getItem('ahia-auth')==='1'}catch(e){}
+  var authed=false, appRole=null, supa=null;
+  try {
+    if (window.supabase && window.AHIA_SUPABASE_URL && window.AHIA_SUPABASE_PUBLISHABLE_KEY && window.AHIA_SUPABASE_PUBLISHABLE_KEY !== 'PASTE_SUPABASE_PUBLISHABLE_KEY_HERE') {
+      supa = window.supabase.createClient(window.AHIA_SUPABASE_URL, window.AHIA_SUPABASE_PUBLISHABLE_KEY);
+    }
+  } catch(e) {}
 
   /* result data written by the Result Manager */
   function lget(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
@@ -505,21 +509,34 @@ footer{padding-block:18px 26px;color:var(--muted);font-size:.85rem;border-top:1p
   }
   window.addEventListener('resize',fit);
 
-  /* staff login */
-  $('#loginForm').addEventListener('submit',function(e){
+  /* Supabase staff authentication */
+  async function refreshAuth(){
+    if(!supa){authed=false;return}
+    try{
+      var r=await supa.auth.getSession(), session=r.data&&r.data.session;
+      if(!session){authed=false;return}
+      var pr=await supa.from('profiles').select('full_name,role').eq('id',session.user.id).single();
+      if(pr.error || !pr.data || !['admin','teacher'].includes(pr.data.role)){await supa.auth.signOut();authed=false;appRole=null;return;}
+      authed=true;appRole=pr.data.role;
+    }catch(e){authed=false;appRole=null}
+  }
+  $('#loginForm').addEventListener('submit',async function(e){
     e.preventDefault();
-    var err=$('#loginErr');err.hidden=true;
-    var u=$('#user').value.trim().toLowerCase(),p=$('#pass').value;
-    if(u==='staff'&&p==='portal2026'){
-      authed=true;try{sessionStorage.setItem('ahia-auth','1')}catch(x){}
-      $('#pass').value='';
-      show('staff');
-    }else{fail(err,'Username or password is incorrect. Try again.')}
+    var err=$('#loginErr'),btn=$('#loginForm').querySelector('button[type="submit"]');err.hidden=true;
+    if(!supa){fail(err,'Supabase is not configured yet. Ask the project administrator to add the publishable key to supabase-config.js.');return}
+    var email=$('#user').value.trim(),password=$('#pass').value;
+    if(!email||!password){fail(err,'Enter your email address and password.');return}
+    btn.disabled=true;btn.textContent='Signing in…';
+    try{
+      var r=await supa.auth.signInWithPassword({email:email,password:password});if(r.error)throw r.error;
+      var pr=await supa.from('profiles').select('full_name,role').eq('id',r.data.user.id).single();
+      if(pr.error||!pr.data||!['admin','teacher'].includes(pr.data.role)){await supa.auth.signOut();throw new Error('This account is not assigned an Admin or Teacher role. Contact the school administrator.');}
+      authed=true;appRole=pr.data.role;$('#pass').value='';show('staff');
+    }catch(x){fail(err,x&&x.message?x.message:'Unable to sign in. Check your details and internet connection.')}
+    finally{btn.disabled=false;btn.textContent='Login'}
   });
-  $('#logout').addEventListener('click',function(){
-    authed=false;try{sessionStorage.removeItem('ahia-auth')}catch(x){}
-    toast('Logged out');show('home');
-  });
+  $('#logout').addEventListener('click',async function(){if(supa)try{await supa.auth.signOut()}catch(e){}authed=false;appRole=null;toast('Logged out');show('home')});
+  if(supa){refreshAuth().then(function(){if(authed&&location.hash==='#staff')show('staff')});}
 
   var start=location.hash.replace('#','');
   show(ROUTES[start]?start:'home',true);
