@@ -1,0 +1,529 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Al-Hikmah portal</title>
+<meta name="claude:search" content="A mobile-first school portal for Al-Hikmah Islamic Academy. Parents pick a term, enter an academic year, student ID and class to view a report card; staff sign in and open the Result Manager to enter scores and print reports. Dark maroon and brass colours with a small geometric star pattern. Similar to a school result checker or student information portal.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Nunito+Sans:wght@400;600;700;800&display=swap">
+<style>
+/* Layout: one narrow app column, sticky school header, stacked full-width actions, cards for forms and results */
+:root{
+  --bg:#F7F2F2; --surface:#FFFFFF; --surface-2:#F0E4E5; --fg:#2A1417; --muted:#6B5659; --line:#DECDCF;
+  --brand:#5C1226; --brand-bg:#5C1226; --brand-fg:#FFFFFF; --brand-fg-soft:rgba(255,255,255,.82); --gold-on-brand:#E4B65C;
+  --accent:#9A6713; --accent-soft:#F3E6C8;
+  --danger:#B3261E; --danger-soft:#FBE3E0; --ok:#1B6B3A; --ok-soft:#DCF0E2;
+  --shadow:0 1px 2px rgba(42,20,23,.06),0 10px 28px rgba(42,20,23,.08);
+  --font-display:'Amiri',Georgia,'Times New Roman',serif;
+  --font-body:'Nunito Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#150A0C; --surface:#211013; --surface-2:#2E181C; --fg:#F4E9EB; --muted:#BBA2A7; --line:#432529;
+    --brand:#E8A0B0; --brand-bg:#7A1D35; --brand-fg:#FFFFFF; --brand-fg-soft:rgba(255,255,255,.82); --gold-on-brand:#E4B65C;
+    --accent:#DDAA4B; --accent-soft:#2B2414;
+    --danger:#FF9D8F; --danger-soft:#3D1B16; --ok:#74D69F; --ok-soft:#15291E;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.3);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#150A0C; --surface:#211013; --surface-2:#2E181C; --fg:#F4E9EB; --muted:#BBA2A7; --line:#432529;
+  --brand:#E8A0B0; --brand-bg:#7A1D35; --brand-fg:#FFFFFF; --brand-fg-soft:rgba(255,255,255,.82); --gold-on-brand:#E4B65C;
+  --accent:#DDAA4B; --accent-soft:#2B2414;
+  --danger:#FF9D8F; --danger-soft:#3D1B16; --ok:#74D69F; --ok-soft:#15291E;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.3);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.55 var(--font-body)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--surface);z-index:30}
+button,input,select{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--font-display);line-height:1.15;margin:0;text-wrap:balance}
+p{margin:0}
+.gutter{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.app{max-width:30rem;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;background:var(--bg)}
+@media (min-width:31rem){.app{border-inline:1px solid var(--line)}}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
+
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:40;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:12px;padding-block:10px;min-width:0}
+.brand-link{display:flex;align-items:center;gap:10px;flex:1;min-width:0;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.emblem{width:52px;height:auto;flex:none;border-radius:8px;background:#fff;padding:2px}
+.school{font-family:var(--font-display);font-weight:700;font-size:1.22rem;line-height:1.05;min-width:0}
+.icon-btn{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:12px;border:1px solid var(--line);background:var(--surface);cursor:pointer}
+.icon-btn svg{width:22px;height:22px}
+.menu{position:absolute;top:100%;left:0;right:0;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:var(--shadow);padding-block:10px 14px}
+.menu-title{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:0 0 6px 4px}
+.menu button{display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:8px 10px;border:0;background:none;border-radius:12px;cursor:pointer;text-align:left;font-weight:700}
+.menu button:hover{background:var(--surface-2)}
+.menu .ico{width:38px;height:38px;border-radius:10px;border:1.5px solid var(--brand);color:var(--brand);display:grid;place-items:center;flex:none}
+.menu .ico svg{width:20px;height:20px}
+
+/* content */
+main{flex:1;padding-block:20px 28px}
+.view{display:flex;flex-direction:column;gap:18px}
+.view[hidden]{display:none}
+.back{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px 0 2px;border:0;background:none;color:var(--brand);font-weight:700;cursor:pointer}
+.back svg{width:18px;height:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.card h2{font-size:1.7rem}
+.lead{display:flex;align-items:center;gap:10px;font-weight:700}
+.lead .chip{width:30px;height:30px;border-radius:8px;border:1.5px solid var(--brand);color:var(--brand);display:grid;place-items:center;flex:none}
+.lead .chip svg{width:16px;height:16px}
+.hint{color:var(--muted);font-size:.95rem}
+
+/* hero */
+.hero{position:relative;overflow:hidden;background:var(--brand-bg);color:var(--brand-fg);border-radius:20px;padding:28px 22px 30px;display:flex;flex-direction:column;gap:12px}
+.hero .pattern{position:absolute;inset:0;width:100%;height:100%;color:var(--brand-fg);opacity:.11;pointer-events:none}
+.hero>*:not(.pattern){position:relative}
+.eyebrow{font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;font-weight:800;color:var(--brand-fg-soft)}
+.hero h1{font-size:2.25rem}
+.hero .rule{width:48px;height:3px;border-radius:2px;background:var(--gold-on-brand)}
+.hero p.sub{color:var(--brand-fg-soft);max-width:34ch}
+.actions{display:flex;flex-direction:column;gap:12px}
+
+/* buttons */
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;width:100%;padding:0 20px;border-radius:16px;border:2px solid var(--brand);font-weight:800;font-size:1.05rem;cursor:pointer;transition:transform .12s ease,background .12s ease}
+.btn:active{transform:scale(.985)}
+a.btn{text-decoration:none}
+.stu-head{display:flex;align-items:center;gap:14px}
+.pupil{width:64px;height:64px;border-radius:50%;object-fit:cover;flex:none;border:2px solid var(--line)}
+td.rem{text-align:left;font-size:.85rem;color:var(--muted)}
+table{min-width:34rem}
+.btn-primary{background:var(--brand-bg);border-color:var(--brand-bg);color:var(--brand-fg)}
+.btn-secondary{background:var(--surface);color:var(--brand)}
+.btn-secondary:hover{background:var(--surface-2)}
+.btn-text{min-height:44px;width:auto;border:0;background:none;color:var(--brand);padding:0 6px;font-size:.95rem}
+.btn svg{width:20px;height:20px}
+
+/* term buttons */
+.terms{display:flex;flex-direction:column;gap:12px}
+.term{display:flex;align-items:center;gap:14px;width:100%;min-height:68px;padding:10px 16px;border-radius:16px;border:1.5px solid var(--line);background:var(--surface);cursor:pointer;text-align:left;font-weight:800;font-size:1.1rem;transition:border-color .12s,background .12s}
+.term:hover{border-color:var(--brand);background:var(--surface-2)}
+.term .ord{width:42px;height:42px;border-radius:12px;background:var(--surface-2);color:var(--brand);display:grid;place-items:center;font-size:.85rem;font-weight:800;flex:none}
+.term .arrow{margin-left:auto;color:var(--muted);width:20px;height:20px;flex:none}
+
+/* forms */
+.pill{display:inline-flex;align-items:center;gap:10px;font-weight:800;font-size:1.15rem}
+.pill i{width:14px;height:14px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 4px var(--surface-2)}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-weight:800;font-size:.8rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.input,.select{width:100%;min-height:52px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);padding:0 14px;font-size:1rem}
+.input:focus,.select:focus{border-color:var(--brand);outline:none;box-shadow:0 0 0 3px var(--surface-2)}
+.select-wrap{position:relative}
+.select{appearance:none;-webkit-appearance:none;padding-right:44px}
+.select-wrap svg{position:absolute;right:14px;top:50%;width:18px;height:18px;margin-top:-9px;pointer-events:none;color:var(--muted)}
+.notice{border-radius:12px;padding:12px 14px;font-size:.95rem}
+.notice.err{background:var(--danger-soft);color:var(--danger);font-weight:600}
+.notice.demo{background:var(--accent-soft);color:var(--fg);display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.tag{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:var(--accent);color:var(--surface);border-radius:6px;padding:1px 7px}
+
+/* result */
+.stu{display:flex;flex-direction:column;gap:4px}
+.stu h2{font-size:1.9rem}
+.meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
+.meta dt{font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:800}
+.meta dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+table{border-collapse:collapse;width:100%;min-width:20rem;font-variant-numeric:tabular-nums}
+th,td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line);font-size:.95rem}
+thead th{font-size:.72rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);background:var(--surface-2);position:static}
+th:first-child,td:first-child{text-align:left}
+tbody th{font-weight:700}
+tbody tr:last-child>*{border-bottom:0}
+td.tot{font-weight:800}
+.grade{display:inline-grid;place-items:center;min-width:28px;height:26px;border-radius:7px;font-weight:800;font-size:.85rem;background:var(--surface-2)}
+.g-A,.g-B{background:var(--ok-soft);color:var(--ok)}
+.g-F{background:var(--danger-soft);color:var(--danger)}
+.g-E,.g-D{background:var(--accent-soft);color:var(--accent)}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sum div{background:var(--surface-2);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.sum span{font-size:.72rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:800}
+.sum strong{font-size:1.35rem;font-variant-numeric:tabular-nums}
+.remark{font-weight:600}
+
+/* staff */
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:10px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);cursor:pointer;text-align:left}
+.row:hover{border-color:var(--brand)}
+.row .who{flex:1;min-width:0;display:flex;flex-direction:column}
+.row .who b{overflow-wrap:anywhere}
+.row .who small{color:var(--muted)}
+.status{font-size:.78rem;font-weight:800;border-radius:999px;padding:3px 10px;background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.status.done{background:var(--ok-soft);color:var(--ok)}
+.list{display:flex;flex-direction:column;gap:10px}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.edit-in{width:4.2rem;min-height:42px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);text-align:right;padding:0 8px;font-variant-numeric:tabular-nums}
+.head-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.head-row h2{font-size:1.7rem}
+details.add{border:1.5px dashed var(--line);border-radius:14px;padding:4px 14px}
+details.add summary{min-height:48px;display:flex;align-items:center;font-weight:800;color:var(--brand);cursor:pointer}
+details.add form{display:flex;flex-direction:column;gap:14px;padding-bottom:14px}
+
+
+/* alignment: justified text, centred figures, even columns */
+.card p,.remark,.hint,.lead+.hint{text-align:justify;text-justify:inter-word;hyphens:auto}
+.card h2{text-align:center}
+.card .lead,.card .hint:first-of-type{justify-content:center}
+.stu-head{justify-content:flex-start}
+.res{table-layout:fixed;min-width:36rem}
+.res th,.res td{text-align:center;padding:10px 6px}
+.res th:first-child,.res td:first-child{text-align:left;width:26%;padding-left:12px}
+.res th:last-child,.res td:last-child{text-align:left;width:17%}
+.res td.rem{text-align:left}
+.sum div{text-align:center;align-items:center}
+.meta{text-align:left}
+.meta div{display:flex;flex-direction:column;gap:2px}
+.terms .term{justify-content:flex-start}
+.field label{text-align:left}
+
+/* report sheet, same as the Result Manager's Report tab */
+.docw{overflow:hidden;margin:0 -4px}.doc{width:564px;background:#fff;color:#000;font:12px Arial,Helvetica,sans-serif;padding:2px 2px 14px;border:1px solid #ccc;transform-origin:0 0}.doc table{width:100%;border-collapse:collapse;table-layout:fixed}.doc td,.doc th{border:1px solid #000;padding:2px 4px;text-align:left;color:#000;background:#fff;font-size:11px;line-height:1.25;vertical-align:middle}.doc th{text-align:center;font-weight:700}.doc th small{display:block;border-top:1px solid #000;font-weight:700}.doc .c{text-align:center}.doc .b{font-weight:700}.doc .sub td{font-size:15px;height:28px}.doc .sub td.c{font-size:13px}.doc .sub td.r{font-size:14px}.doc .ttl{display:flex;justify-content:center;align-items:center;position:relative;border-top:1px dotted #000;margin-top:2px;padding:12px 0}.doc .ttl b{font-size:14px;letter-spacing:.3px}.doc .ttl button{position:absolute;right:6px;background:#22a05a;color:#fff;border:0;border-radius:3px;font:700 10px Arial;padding:5px 12px}.doc .gap{height:8px}.doc .ln{display:flex;gap:4px;font-size:12px;margin:12px 6px 0;border-bottom:1px solid #000;padding-bottom:1px}.doc .ln span{white-space:nowrap}.doc .gr td{color:#888;font-size:9px;text-align:center;border-color:#aaa;padding:1px 4px}
+.doc table{min-width:0;margin:0}
+.doc tbody tr:last-child>*{border-bottom:1px solid #000}
+.doc td,.doc th{font-variant-numeric:normal}
+.doc p{text-align:left}
+.doc td.r{text-align:left}
+.rep{padding:10px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#resultCard{padding:12px}
+footer{padding-block:18px 26px;color:var(--muted);font-size:.85rem;border-top:1px solid var(--line)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:700;z-index:60;max-width:calc(100vw - 32px);box-shadow:var(--shadow)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-width:360px){.sum{grid-template-columns:1fr 1fr}.hero h1{font-size:2rem}}
+</style>
+
+<div class="app">
+  <header class="top">
+    <div class="bar gutter">
+      <button class="brand-link" type="button" data-go="home" aria-label="Al-Hikmah Islamic Academy, go to home">
+        <img class="emblem" src="logo.jpg" alt="">
+        <span class="school">Al-Hikmah Islamic Academy</span>
+      </button>
+      <button class="icon-btn" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+    </div>
+    <nav class="menu gutter" id="menu" hidden aria-label="Main menu">
+      <p class="menu-title">Menu</p>
+      <button type="button" data-go="check-result">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M10 13l2 2 4-4"/></svg></span>
+        Check result
+      </button>
+      <button type="button" data-go="staff" id="menuManage">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>
+        Manage result
+      </button>
+      <button type="button" data-go="staff-login" id="menuStaff">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></span>
+        <span id="menuStaffLabel">Staff login</span>
+      </button>
+    </nav>
+  </header>
+
+  <main class="gutter" id="main">
+
+    <!-- HOME -->
+    <section class="view" data-view="home" aria-labelledby="homeTitle">
+      <div class="hero">
+        <svg class="pattern" aria-hidden="true"><defs><pattern id="star" width="52" height="52" patternUnits="userSpaceOnUse"><g fill="none" stroke="currentColor" stroke-width="1"><rect x="12" y="12" width="28" height="28"/><rect x="12" y="12" width="28" height="28" transform="rotate(45 26 26)"/></g></pattern></defs><rect width="100%" height="100%" fill="url(#star)"/></svg>
+        <p class="eyebrow">Parents and staff portal</p>
+        <h1 id="homeTitle" tabindex="-1">Follow your child's progress, term by term.</h1>
+        <span class="rule"></span>
+        <p class="sub">View a report card with your child's student ID, or sign in if you are a member of staff.</p>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" type="button" data-go="staff-login">Login to Portal</button>
+        <button class="btn btn-secondary" type="button" data-go="check-result">Check Result</button>
+      </div>
+    </section>
+
+    <!-- TERM PICKER -->
+    <section class="view" data-view="check-result" hidden aria-labelledby="ckTitle">
+      <button class="back" type="button" data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back to home</button>
+      <div class="card">
+        <h2 id="ckTitle" tabindex="-1">Result Checker</h2>
+        <p class="lead"><span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>Check your child's result</p>
+        <p class="hint">Select the term to continue</p>
+        <div class="terms">
+          <button class="term" type="button" data-term="First"><span class="ord">1st</span>First Term<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+          <button class="term" type="button" data-term="Second"><span class="ord">2nd</span>Second Term<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+          <button class="term" type="button" data-term="Third"><span class="ord">3rd</span>Third Term<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESULT FORM -->
+    <section class="view" data-view="result-form" hidden aria-labelledby="rfTitle">
+      <button class="back" type="button" data-go="check-result"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Choose different term</button>
+      <form class="card" id="resultForm" novalidate>
+        <h2 class="pill" id="rfTitle" tabindex="-1"><i></i><span id="termName">First Term</span></h2>
+        <div class="field">
+          <label for="year">Academic year</label>
+          <div class="select-wrap"><select class="select" id="year"></select><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+        </div>
+        <div class="field">
+          <label for="sid">Student ID number</label>
+          <input class="input" id="sid" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="e.g. AIA/CON/26/001">
+        </div>
+        <div class="field">
+          <label for="cls">Class</label>
+          <div class="select-wrap"><select class="select" id="cls"></select><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+        </div>
+        <div class="notice err" id="formErr" role="alert" hidden></div>
+        <button class="btn btn-primary" type="submit" id="viewBtn">View result</button>
+        <p class="hint">Your child’s student ID number is on the school’s records. Ask the school office if you do not have it.</p>
+      </form>
+    </section>
+
+    <!-- RESULT VIEW -->
+    <section class="view" data-view="result-view" hidden aria-labelledby="rvTitle">
+      <button class="back" type="button" data-go="result-form"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Check another result</button>
+      <div class="card" id="resultCard"></div>
+      <button class="btn btn-secondary" type="button" data-go="check-result">Choose different term</button>
+    </section>
+
+    <!-- STAFF LOGIN -->
+    <section class="view" data-view="staff-login" hidden aria-labelledby="slTitle">
+      <button class="back" type="button" data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back to home</button>
+      <form class="card" id="loginForm" novalidate>
+        <h2 id="slTitle" tabindex="-1">Staff login</h2>
+        <p class="hint">Sign in to enter and update student scores.</p>
+        <div class="field">
+          <label for="user">Username</label>
+          <input class="input" id="user" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="pass">Password</label>
+          <input class="input" id="pass" type="password" autocomplete="current-password">
+        </div>
+        <div class="notice err" id="loginErr" role="alert" hidden></div>
+        <button class="btn btn-primary" type="submit">Login</button>
+        <div class="notice demo">
+          <span><span class="tag">Demo</span> Username <b>staff</b>, password <b>portal2026</b>.</span>
+        </div>
+      </form>
+    </section>
+
+    <!-- STAFF PORTAL -->
+    <section class="view" data-view="staff" hidden aria-labelledby="spTitle">
+      <div class="head-row">
+        <h2 id="spTitle" tabindex="-1">Manage result</h2>
+        <button class="btn btn-text" type="button" id="logout">Log out</button>
+      </div>
+      <div class="card">
+        <p>Enter 1st, 2nd and 3rd CA and exam scores, record attendance, manage subjects, save report cards as PDF and archive each term.</p>
+        <a class="btn btn-primary" href="manager.html">Open Result Manager</a>
+        <p class="hint">Everything saved in the Result Manager is published to the Result Checker automatically. Each pupil's ID (like AIA/CON/26/001) is under the name on the List tab; parents enter it on the Check Result page.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="gutter">&copy; 2026 Al-Hikmah Islamic Academy</footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function(){
+  var $=function(s,r){return (r||document).querySelector(s)};
+  var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+  var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+
+  var TERMS={1:'First Term',2:'Second Term',3:'Third Term'};
+  var CLS=['PRE-NURSERY','NURSERY 1','NURSERY 2'];
+  for(var n=1;n<=9;n++)CLS.push('BASIC '+n);
+  var ARMS=['A','B','C'];
+  var YEARS=[];for(var y=2024;y<2036;y++)YEARS.push(y+'/'+(y+1));
+  var MON=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
+
+  var authed=false;
+  try{authed=sessionStorage.getItem('ahia-auth')==='1'}catch(e){}
+
+  /* result data written by the Result Manager */
+  function lget(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+  function localData(){return {AY:lget('rm_pn_ay',null)||null,DB:lget('rm_pn_db',{}),ARCH:lget('rm_pn_arch',[])}}
+  async function loadData(){
+    var o=localData();
+    try{
+      if(window.claude&&claude.use){
+        var to=new Promise(function(r){setTimeout(function(){r(null)},8000)});
+        var db=await Promise.race([claude.use('db'),to]);
+        if(db){
+          var cs=await db.collection('classes').get();
+          cs.docs.forEach(function(d){
+            var x=d.data()||{};
+            if(!x.key||!x.json)return;
+            try{var j=JSON.parse(x.json),l=o.DB[x.key];if(!l||(x.t||0)>=(l.t||0))o.DB[x.key]={p:j.p,subs:j.subs,cfg:j.cfg,t:x.t||0}}catch(e){}
+          });
+          var ay=await db.doc('meta/ay').get();
+          if(ay.exists&&ay.data()&&ay.data().v)o.AY=ay.data().v;
+          var ar=await db.collection('archive').get();
+          ar.docs.forEach(function(d){
+            var x=d.data()||{};
+            if(!x.json)return;
+            try{var a=JSON.parse(x.json);if(!o.ARCH.some(function(z){return z.id==a.id}))o.ARCH.push(a)}catch(e){}
+          });
+        }
+      }
+    }catch(e){}
+    o.AY=o.AY||'2026/2027';
+    return o;
+  }
+
+  /* scoring helpers, same rules as the Result Manager */
+  var num=function(v){return v==null||v===''?0:+v};
+  var rowTot=function(r){return (r||[]).reduce(function(a,v){return a+num(v)},0)};
+  var allTot=function(p){return (p.s||[]).reduce(function(a,r){return a+rowTot(r)},0)};
+  var grade=function(t){return t>=70?'A':t>=60?'B':t>=50?'C':t>=40?'D':'E'};
+  var remark=function(t){return t>=70?'Excellent':t>=60?'Very Good':t>=50?'Good':t>=40?'Pass':'Weak'};
+  var ord=function(n){return n+(['th','st','nd','rd'][(n%100>10&&n%100<14)?0:Math.min(n%10,4)%4]||'th')};
+  function fmtD(iso){var d=new Date(iso+'T00:00:00');if(isNaN(d))return '';var m=MON[d.getMonth()];return ord(d.getDate())+' '+m.charAt(0)+m.slice(1).toLowerCase()+', '+d.getFullYear()}
+
+  /* views + routing */
+  var ROUTES={'home':1,'check-result':1,'staff-login':1,'staff':1};
+  var state={term:1};
+  var syncing=false;
+  function show(v,fromHash){
+    if(v==='staff'&&!authed)v='staff-login';
+    if(v==='staff-login'&&authed)v='staff';
+    $$('[data-view]').forEach(function(el){el.hidden=el.getAttribute('data-view')!==v});
+    closeMenu();
+    if(ROUTES[v]&&!fromHash&&location.hash!=='#'+v){syncing=true;location.hash=v}
+    window.scrollTo(0,0);
+    var h=$('[data-view="'+v+'"] [tabindex="-1"]');
+    if(h)h.focus({preventScroll:true});
+  }
+  window.addEventListener('hashchange',function(){
+    if(syncing){syncing=false;return}
+    var h=location.hash.replace('#','');
+    show(ROUTES[h]?h:'home',true);
+  });
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('[data-go]');
+    if(b)show(b.getAttribute('data-go'));
+  });
+
+  /* menu */
+  var menu=$('#menu'),mbtn=$('#menuBtn');
+  function closeMenu(){menu.hidden=true;mbtn.setAttribute('aria-expanded','false');mbtn.setAttribute('aria-label','Open menu')}
+  mbtn.addEventListener('click',function(e){
+    e.stopPropagation();
+    var open=menu.hidden;
+    menu.hidden=!open;
+    mbtn.setAttribute('aria-expanded',String(open));
+    mbtn.setAttribute('aria-label',open?'Close menu':'Open menu');
+  });
+  document.addEventListener('click',function(e){if(!menu.hidden&&!e.target.closest('.top'))closeMenu()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!menu.hidden){closeMenu();mbtn.focus()}});
+
+  var tt;
+  function toast(m){var t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(function(){t.hidden=true},2600)}
+  function fail(el,msg){el.textContent=msg;el.hidden=false}
+
+  /* result form */
+  var ay0=localData().AY||'2026/2027';
+  if(YEARS.indexOf(ay0)<0)YEARS.push(ay0);
+  $('#year').innerHTML=YEARS.map(function(y){return '<option value="'+y+'"'+(y===ay0?' selected':'')+'>'+y+'</option>'}).join('');
+  $('#cls').innerHTML='<option value="" disabled selected>Select class</option>'+CLS.map(function(c){
+    return '<optgroup label="'+c+'">'+ARMS.map(function(a){return '<option value="'+c+'|'+a+'">'+c+' ('+a+')</option>'}).join('')+'</optgroup>';
+  }).join('');
+
+  $$('.term').forEach(function(b){
+    b.addEventListener('click',function(){
+      state.term=+b.getAttribute('data-term');
+      $('#termName').textContent=TERMS[state.term];
+      $('#formErr').hidden=true;
+      show('result-form');
+    });
+  });
+
+  function normId(s){return String(s||'').trim().toUpperCase().replace(/^AHA\//,'AIA/CON/')}
+  function findRecord(D,year,key){
+    if(year===D.AY&&D.DB[key]&&D.DB[key].p&&D.DB[key].p.length)return D.DB[key];
+    var a=D.ARCH.filter(function(x){return x.key===key&&(x.ay||'2026/2027')===year}).sort(function(p,q){return q.id-p.id})[0];
+    return a?{p:a.p,subs:a.subs,cfg:a.cfg||{}}:null;
+  }
+
+  $('#resultForm').addEventListener('submit',async function(e){
+    e.preventDefault();
+    var err=$('#formErr'),btn=$('#viewBtn');err.hidden=true;
+    var year=$('#year').value,id=$('#sid').value.trim(),cv=$('#cls').value;
+    if(!id){fail(err,'Enter your child’s student ID number.');$('#sid').focus();return}
+    if(!cv){fail(err,'Select your child’s class.');$('#cls').focus();return}
+    var parts=cv.split('|'),cls=parts[0],arm=parts[1];
+    var key=cls+'|'+arm+(state.term>1?'|'+state.term:'');
+    btn.disabled=true;btn.textContent='Checking…';
+    var D;
+    try{D=await loadData()}finally{btn.disabled=false;btn.textContent='View result'}
+    var rec=findRecord(D,year,key);
+    if(!rec){fail(err,'No results have been published for '+cls+' ('+arm+'), '+TERMS[state.term]+', '+year+' yet. Check the class, term and year, or ask the school office.');return}
+    var p=rec.p.filter(function(x){return normId(x.id)===normId(id)})[0];
+    if(!p){fail(err,'No pupil with that ID number was found in '+cls+' ('+arm+'). Check the ID number and class, then try again.');return}
+    var any=(p.s||[]).some(function(r){return (r||[]).some(function(v){return v!=null&&v!==''})});
+    if(!any){fail(err,'Scores for '+p.n+' have not been entered for '+TERMS[state.term]+', '+year+' yet. Check back later.');return}
+    renderResult(p,rec,cls,arm,year,state.term);
+    show('result-view');
+    fit();setTimeout(fit,60);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
+  });
+
+  function docHtml(p,rec,cls,arm,year,term){
+    var subs=rec.subs||[],cfg=rec.cfg||{},list=rec.p;
+    var t=allTot(p),a=t/(subs.length||1);
+    var pr=a>=70?'Excellent (A)':a>=60?'Very Good':a>=50?'Good':a>=40?'Pass':'Weak';
+    var tr=a>=70?'An Excellent Result, Keep it up':a>=60?'Very Good Result, Keep it up':a>=50?'Good Performance':a>=40?'Pass, Try Harder next term':'Need Improvement';
+    var rows=subs.map(function(s,i){
+      var r=p.s[i]||[],T=rowTot(r);
+      return '<tr class="sub"><td>'+esc(s)+'</td><td class="c">'+num(r[0])+'</td><td class="c">'+num(r[1])+'</td><td class="c">'+num(r[2])+'</td><td class="c">'+num(r[3])+'</td><td class="c b">'+T+'</td><td class="c b">'+grade(T)+'</td><td class="r">'+remark(T)+'</td></tr>';
+    }).join('');
+    var G=[['70 - 100','EXCELLENT','A'],['60 - 69','VERY GOOD','B'],['50 - 59','GOOD','C'],['40 - 49','PASS','D'],['0 - 39','WEAK','E']];
+    var photo=p.img&&/^data:image\/(jpeg|png);base64,/.test(p.img)?'<img src="'+p.img+'" alt="" style="width:100%;height:auto;display:block">':'PASSPORT<br>PHOTO';
+    var res=cfg.iso?fmtD(cfg.iso):esc(cfg.res||'');
+    return '<div class="doc"><div style="display:flex;gap:8px;align-items:stretch"><img src="banner.jpg" alt="Al-Hikmah Islamic Academy" style="flex:1;min-width:0;display:block;object-fit:contain;object-position:left"><div style="width:92px;border:1px solid #000;display:flex;align-items:center;justify-content:center;text-align:center;font:700 8px Arial;color:#888;background:#fff;overflow:hidden">'+photo+'</div></div><div style="font:700 8.5px Arial;text-align:center;margin:3px 0;color:#000">MM 36 Makarfi Road Kawo Kaduna &amp; LL 18 Beaver Crescent Kawo Kaduna  |  070 3233 0090, 081 5509 9616, 080 2888 4449</div>'+
+    '<div class="ttl"><b>TERMINAL REPORT SHEET</b></div>'+
+    '<table><colgroup><col style="width:23%"><col style="width:29%"><col style="width:23%"><col style="width:25%"></colgroup>'+
+    '<tr><td class="b">Student Name</td><td>'+esc(p.n)+'</td><td class="b">Academic Year</td><td class="c">'+esc(year)+' SESSION</td></tr>'+
+    '<tr><td class="b">Class</td><td>'+esc(cls)+' ('+esc(arm)+')</td><td class="b">Term</td><td class="c">'+TERMS[term].toUpperCase()+'</td></tr>'+
+    '<tr><td class="b">No. in Class</td><td>'+list.length+'</td><td class="b">Resumption Date</td><td class="c">'+res+'</td></tr></table><div class="gap"></div>'+
+    '<table><colgroup><col style="width:31%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:15%"></colgroup>'+
+    '<tr><th rowspan="1" style="height:34px">SUBJECT</th><th>1ST C.A<small>20%</small></th><th>2ND C.A<small>20%</small></th><th>3RD C.A<small>20%</small></th><th>EXAM<small>40%</small></th><th>TOTAL<small>100%</small></th><th>GRADE</th><th>REMARK</th></tr>'+rows+'</table><div class="gap"></div>'+
+    '<table><colgroup><col style="width:17%"><col style="width:10%"><col style="width:20%"><col style="width:17%"><col style="width:22%"><col style="width:14%"></colgroup>'+
+    '<tr><td class="b">Total Marks</td><td class="c">'+t+'</td><td class="b">Obtainable Mark</td><td class="c">'+(cfg.om||subs.length*100)+'</td><td class="b">Days School Opened</td><td class="c">'+(cfg.days||'')+'</td></tr>'+
+    '<tr><td class="b">Average</td><td class="c">'+a.toFixed(1)+'</td><td class="b">Position</td><td class="c">'+pr+'</td><td class="b">Attendance</td><td class="c">'+(p.a==null?'':p.a)+'</td></tr></table>'+
+    '<div class="ln" style="margin-top:14px"><span class="b">Class Teacher’s Remark:</span><span style="font-size:13px">'+tr+'</span></div>'+
+    '<div class="ln"><span class="b">Head Teacher Remark:</span><span style="font-size:14px;margin-left:30px">Satisfactory</span></div>'+
+    '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin:14px 6px 0"><div style="width:200px"><div style="text-align:center;font-size:9px;color:#888;padding:3px;border:1px solid #aaa;border-bottom:0">GRADING SYSTEM DETAILS</div><table class="gr">'+G.map(function(g){return '<tr><td>'+g[0]+'</td><td>'+g[1]+'</td><td>'+g[2]+'</td></tr>'}).join('')+'</table></div><div style="border-top:2px solid #000;width:200px;text-align:center;font-weight:700;font-size:10px;padding-top:4px;margin-bottom:6px">Head Teacher Signature</div></div></div>';
+  }
+  function renderResult(p,rec,cls,arm,year,term){
+    $('#resultCard').innerHTML='<h2 id="rvTitle" tabindex="-1" class="sr">Report card for '+esc(p.n)+'</h2><div class="docw">'+docHtml(p,rec,cls,arm,year,term)+'</div>';
+  }
+  function fit(){
+    var d=$('.doc');if(!d)return;
+    var w=d.parentElement.clientWidth;if(!w)return;
+    var s=Math.min(1,w/566);
+    d.style.transform='scale('+s+')';
+    d.parentElement.style.height=(d.offsetHeight*s)+'px';
+  }
+  window.addEventListener('resize',fit);
+
+  /* staff login */
+  $('#loginForm').addEventListener('submit',function(e){
+    e.preventDefault();
+    var err=$('#loginErr');err.hidden=true;
+    var u=$('#user').value.trim().toLowerCase(),p=$('#pass').value;
+    if(u==='staff'&&p==='portal2026'){
+      authed=true;try{sessionStorage.setItem('ahia-auth','1')}catch(x){}
+      $('#pass').value='';
+      show('staff');
+    }else{fail(err,'Username or password is incorrect. Try again.')}
+  });
+  $('#logout').addEventListener('click',function(){
+    authed=false;try{sessionStorage.removeItem('ahia-auth')}catch(x){}
+    toast('Logged out');show('home');
+  });
+
+  var start=location.hash.replace('#','');
+  show(ROUTES[start]?start:'home',true);
+})();
+</script>
+
+</body></html>
