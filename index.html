@@ -502,13 +502,30 @@ footer{padding-block:18px 26px;color:var(--muted);font-size:.85rem;border-top:1p
 
   function docHtml(p,rec,cls,arm,year,term){
     var subs=rec.subs||[],cfg=rec.cfg||{},list=rec.p;
-    var t=allTot(p),a=t/(subs.length||1);
-    var pr=a>=70?'Excellent (A)':a>=60?'Very Good':a>=50?'Good':a>=40?'Pass':'Weak';
-    var tr=a>=70?'An Excellent Result, Keep it up':a>=60?'Very Good Result, Keep it up':a>=50?'Good Performance':a>=40?'Pass, Try Harder next term':'Need Improvement';
-    var rows=subs.map(function(s,i){
-      var r=p.s[i]||[],T=rowTot(r);
-      return '<tr class="sub"><td>'+esc(s)+'</td><td class="c">'+num(r[0])+'</td><td class="c">'+num(r[1])+'</td><td class="c">'+num(r[2])+'</td><td class="c">'+num(r[3])+'</td><td class="c b">'+T+'</td><td class="c b">'+grade(T)+'</td><td class="r">'+remark(T)+'</td></tr>';
-    }).join('');
+    
+var t=allTot(p);
+var count=enteredSubjects(p);
+var a=count?t/count:0;
+
+var pr=a>=70?'Excellent (A)':a>=60?'Very Good':a>=50?'Good':a>=40?'Pass':'Weak';
+
+var tr=a>=70?'An Excellent Result, Keep it up':a>=60?'Very Good Result, Keep it up':a>=50?'Good Performance':a>=40?'Pass, Try Harder next term':'Need Improvement';
+
+var rows=subs.map(function(s,i){
+  var r=p.s[i]||[];
+  var entered=hasScores(r);
+  var T=entered?rowTot(r):'';
+
+  return '<tr class="sub"><td>'+esc(s)+'</td>'+
+  '<td class="c">'+(r[0]==null||r[0]===''?'':num(r[0]))+'</td>'+
+  '<td class="c">'+(r[1]==null||r[1]===''?'':num(r[1]))+'</td>'+
+  '<td class="c">'+(r[2]==null||r[2]===''?'':num(r[2]))+'</td>'+
+  '<td class="c">'+(r[3]==null||r[3]===''?'':num(r[3]))+'</td>'+
+  '<td class="c b">'+T+'</td>'+
+  '<td class="c b">'+(entered?grade(T):'')+'</td>'+
+  '<td class="r">'+(entered?remark(T):'')+'</td></tr>';
+}).join('');
+
     var G=[['70 - 100','EXCELLENT','A'],['60 - 69','VERY GOOD','B'],['50 - 59','GOOD','C'],['40 - 49','PASS','D'],['0 - 39','WEAK','E']];
     var photo=p.img&&/^data:image\/(jpeg|png);base64,/.test(p.img)?'<img src="'+p.img+'" alt="" style="width:100%;height:auto;display:block">':'PASSPORT<br>PHOTO';
     var res=cfg.iso?fmtD(cfg.iso):esc(cfg.res||'');
