@@ -64,12 +64,12 @@ const yy=String(new Date().getFullYear()).slice(2);Object.keys(DB).forEach(k=>DB
 if(ca&&typeof saveA=="function")saveA();if(ch)save();return ch}
 const save=()=>{try{localStorage.setItem("rm_pn_db",JSON.stringify(DB))}catch(e){}syncSoon();if(window.AHIA_QUEUE_SAVE)window.AHIA_QUEUE_SAVE()};
 const num=v=>v==null||v===""?0:+v;
-const isEntered=(p,i)=>Array.isArray(p.entered)?!!p.entered[i]:(p.s[i]||[]).some(v=>v!==null&&v!==undefined&&v!=="");
-const completedCount=p=>SUB.reduce((n,_,i)=>n+(isEntered(p,i)?1:0),0);
-const tot=(p,i)=>isEntered(p,i)?(p.s[i]||[]).reduce((a,v)=>a+num(v),0):0;
+const entered=(p,i)=>Array.isArray(p.entered)?!!p.entered[i]:(p.s[i]||[]).some(v=>v!==null&&v!==undefined&&v!=="");
+const completedCount=p=>SUB.reduce((n,_,i)=>n+(entered(p,i)?1:0),0);
+const tot=(p,i)=>entered(p,i)?(p.s[i]||[]).reduce((a,v)=>a+num(v),0):0;
 const grade=t=>t>=70?"A":t>=60?"B":t>=50?"C":t>=40?"D":"E";
 const remark=t=>t>=70?"Excellent":t>=60?"Very Good":t>=50?"Good":t>=40?"Pass":"Weak";
-const all=p=>SUB.reduce((a,_,i)=>a+(isEntered(p,i)?tot(p,i):0),0);
+const all=p=>SUB.reduce((a,_,i)=>a+(entered(p,i)?tot(p,i):0),0);
 const avg=p=>completedCount(p)?all(p)/completedCount(p):0;
 const pos=p=>{const t=all(p);return 1+S.filter(x=>all(x)>t).length};
 const ord=n=>n+(["th","st","nd","rd"][(n%100>10&&n%100<14)?0:Math.min(n%10,4)%4]||"th");
@@ -90,7 +90,7 @@ async function pdfArch(i){const a=ARCH[i];if(window.busy)return;const o=[S,SUB,C
 function archive(){
  if(av>=0&&ARCH[av]){const a=ARCH[av];return withA(a,()=>`<button class="x ok" onclick="av=-1;ap=-1;render()">← Back to archive</button><div class="card" style="margin-top:8px"><b>${lbl(a)}</b><div class="mu">${S.length} pupils · class avg ${cavg().toFixed(1)} · archived ${a.ts} · read-only</div><button class="btn" onclick="pdfArch(${av})">Export all report cards (PDF)</button><div class="mu" id="msg" style="text-align:center;margin-top:6px"></div></div>`+
   (ap>=0&&S[ap]?`<div class="docw">${docHtml(S[ap])}</div>`:"")+
-  S.map((p,i)=>({p,i})).sort((x,y)=>all(y.p)-all(x.p)).map(({p,i})=>`<div class="card row" onclick="ap=${i};render();scrollTo(0,0)"><div><b>${esc(p.n)}</b><div class="mu">Total ${all(p)}/${CFG.om} · Avg ${avg(p).toFixed(1)}</div></div><div style="text-align:right"><span class="pill ${grade(avg(p))}">${grade(avg(p))}</span><div class="mu">${ord(pos(p))}</div></div></div>`).join(""))}
+  S.map((p,i)=>({p,i})).sort((x,y)=>all(y.p)-all(x.p)).map(({p,i})=>`<div class="card row" onclick="ap=${i};render();scrollTo(0,0)"><div><b>${esc(p.n)}</b><div class="mu">Total ${all(p)}/${completedCount(p)*100} · Avg ${avg(p).toFixed(1)}</div></div><div style="text-align:right"><span class="pill ${grade(avg(p))}">${grade(avg(p))}</span><div class="mu">${ord(pos(p))}</div></div></div>`).join(""))}
  return `${clsBar()}<div class="card"><b>Archive this class</b><div class="mu">Saves a read-only copy of ${cn()[0]} (${cn()[1]}) · ${TT[trm()-1]} — scores, attendance and subjects — so you can keep it after the term ends.</div><button class="btn" onclick="archNow()">Archive now</button><div class="mu" id="msg" style="text-align:center;margin-top:6px"></div></div>
  <div class="mu" style="margin:6px 2px">Archived (${ARCH.length})</div>`+(ARCH.length?ARCH.map((a,i)=>withA(a,()=>`<div class="card"><b>${lbl(a)}</b><div class="mu">${S.length} pupils · avg ${cavg().toFixed(1)} · archived ${a.ts}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="x ok" onclick="av=${i};ap=-1;render()">View</button><button class="x ok" onclick="pdfArch(${i})">PDF</button><button class="x" onclick="restoreA(${i},this)">Restore</button><button class="x" onclick="delA(${i},this)">Delete</button></div></div>`)).join(""):'<div class="card mu">Nothing archived yet.</div>')}
 const MON=["JANUARY","FEBRUARY","MARCH","APRIL","MAY","JUNE","JULY","AUGUST","SEPTEMBER","OCTOBER","NOVEMBER","DECEMBER"];
@@ -230,13 +230,13 @@ function gotPhoto(el){const f=el.files&&el.files[0];closePm();if(!f)return;const
  const done=src=>{const im=new Image();im.onload=()=>{try{const c=document.createElement("canvas"),z=120;c.width=c.height=z;const s=Math.min(im.width,im.height),sx=(im.width-s)/2,sy=(im.height-s)/2,x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,z,z);x.drawImage(im,sx,sy,s,s,0,0,z,z);if(S[i]){S[i].img=c.toDataURL("image/jpeg",.7);save();render();toast("Photo saved ✓")}}catch(e){toast("Could not process that photo")}};im.onerror=()=>toast("Could not read that photo. Try a JPEG or PNG.");im.src=src};
  try{const u=URL.createObjectURL(f);done(u)}catch(e){const r=new FileReader();r.onload=()=>done(r.result);r.onerror=()=>toast("Could not read that photo");r.readAsDataURL(f)}}
 function setG(i){const p=S[i];p.g=p.g=="M"?"F":p.g=="F"?"":"M";save();render()}
-function addP(){const n=document.getElementById("np").value.trim().toUpperCase();if(!n)return;mp=1;S.push({n,g:(document.getElementById("ng")||{}).value||"",s:SUB.map(()=>[null,null,null,null]),entered:SUB.map(()=>false),a:CFG.days});sortS(S);save();render()}
-function addS(){const n=document.getElementById("ns").value.trim();if(!n)return;mg=1;SUB.push(n);S.forEach(p=>{p.s.push([null,null,null,null]);if(!Array.isArray(p.entered))p.entered=[];p.entered.push(false)});CFG.om=SUB.length*100;save();render()}
+function addP(){const n=document.getElementById("np").value.trim().toUpperCase();if(!n)return;mp=1;S.push({n,g:(document.getElementById("ng")||{}).value||"",s:SUB.map(()=>[null,null,null,null]),a:CFG.days});sortS(S);save();render()}
+function addS(){const n=document.getElementById("ns").value.trim();if(!n)return;mg=1;SUB.push(n);S.forEach(p=>{p.s.push([null,null,null,null]);if(Array.isArray(p.entered))p.entered.push(false)});CFG.om=SUB.length*100;save();render()}
 function two(b){if(b.dataset.c)return 1;b.dataset.c=1;b.textContent="Sure?"}
 function delP(i,b){if(!two(b))return;S.splice(i,1);sel=0;save();render()}
 function zeroAll(b){if(!two(b))return;S.forEach(p=>{p.s=p.s.map(()=>[0,0,0,0]);p.entered=SUB.map(()=>true)});save();render()}
 const sayI=t=>{const m=document.getElementById("msgi");if(m)m.textContent=t};
-function addNames(arr){const ex=new Set(S.map(p=>p.n.toUpperCase()));let n=0,d=0;for(let v of arr){let g="";if(v&&typeof v=="object"){g=v.g||"";v=v.n}v=String(v??"").replace(/\s+/g," ").trim().toUpperCase();if(!v)continue;if(ex.has(v)){d++;continue}ex.add(v);S.push({n:v,g,s:SUB.map(()=>[null,null,null,null]),entered:SUB.map(()=>false),a:CFG.days});n++}mp=1;sortS(S);save();render();sayI(n+(n==1?" pupil":" pupils")+" added"+(d?", "+d+" skipped (already in this class)":"")+".")}
+function addNames(arr){const ex=new Set(S.map(p=>p.n.toUpperCase()));let n=0,d=0;for(let v of arr){let g="";if(v&&typeof v=="object"){g=v.g||"";v=v.n}v=String(v??"").replace(/\s+/g," ").trim().toUpperCase();if(!v)continue;if(ex.has(v)){d++;continue}ex.add(v);S.push({n:v,g,s:SUB.map(()=>[null,null,null,null]),a:CFG.days});n++}mp=1;sortS(S);save();render();sayI(n+(n==1?" pupil":" pupils")+" added"+(d?", "+d+" skipped (already in this class)":"")+".")}
 const pk=c=>c.length>1&&/^\d+\.?$/.test(String(c[0]).trim())?c[1]:c[0];
 const dropH=a=>a.length&&/^(s\/?n|no\.?|#|names?|students?|pupils?|(full|student|pupil) names?)$/i.test(String(a[0]&&a[0].n!==undefined?a[0].n:(a[0]??"")).trim())?a.slice(1):a;
 const gx=c=>{for(const v of c.slice(c.length>1&&/^\d+\.?$/.test(String(c[0]).trim())?2:1)){const m=String(v??"").trim().match(/^(m|f|male|female)$/i);if(m)return m[1][0].toUpperCase()}return ""};
@@ -248,7 +248,7 @@ function impFile(el){const f=el.files[0];if(!f)return;const x=f.name.split(".").
  if(x=="xlsx"){r.onload=async()=>{try{addNames(dropH((await xlsxRows(r.result)).map(c=>rowObj(c||[]))))}catch(e){sayI("Could not read that Excel file. Save it as .xlsx or CSV.")}};r.readAsArrayBuffer(f)}
  else{r.onload=()=>addNames(dropH(parseL(String(r.result),x=="csv")));r.readAsText(f)}}
 function delAll(b){if(!two(b))return;mp=1;S.length=0;sel=0;save();render()}
-function delS(i,b){if(!two(b))return;mg=1;SUB.splice(i,1);S.forEach(p=>p.s.splice(i,1));CFG.om=SUB.length*100;sub=0;save();render()}
+function delS(i,b){if(!two(b))return;mg=1;SUB.splice(i,1);S.forEach(p=>{p.s.splice(i,1);if(Array.isArray(p.entered))p.entered.splice(i,1)});CFG.om=SUB.length*100;sub=0;save();render()}
 function resetC(){DB[cur]=cur==SK?{p:JSON.parse(JSON.stringify(SEED)),subs:[...DSUB],cfg:{om:900,days:110}}:blank();use(cur);save();render()}
 const TITLES={home:"Home",list:"List",scores:"Scores",report:"Report",archive:"Archive"};
 function render(){ensureIds();document.getElementById("hl").textContent=cn()[0]+" ("+cn()[1]+") · "+TT[trm()-1]+" "+AY+" SESSION · "+S.length+" pupils"+(SYNC=="ok"?" · ☁ online":"");document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t==tab));
@@ -270,14 +270,14 @@ function scores(){if(!SUB.length)return clsBar()+'<div class="card mu">No subjec
  if(sub<0)return hd+S.map((p,i)=>`<div class="card row"><b>${i+1}. ${esc(p.n)}</b><span style="display:flex;align-items:center;gap:6px;width:130px"><input type="number" inputmode="numeric" min="0" max="${CFG.days}" value="${p.a??""}" oninput="setA(${i},this)"><span class="mu">/${CFG.days}</span></span></div>`).join("");
  return hd+`<div class="sc"><table><colgroup><col style="width:30%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:11%"><col style="width:11%"></colgroup>
  <thead><tr><th>Name</th><th>1st C.A<small>/${MAX[0]}</small></th><th>2nd C.A<small>/${MAX[1]}</small></th><th>3rd C.A<small>/${MAX[2]}</small></th><th>Exam<small>/${MAX[3]}</small></th><th>Total</th><th>Grade</th></tr></thead><tbody>`+
- S.map((p,i)=>{const t=tot(p,sub),done=isEntered(p,sub);return `<tr><td class="nm">${i+1}. ${esc(p.n)}</td>${[0,1,2,3].map(k=>`<td><input type="number" inputmode="numeric" min="0" max="${MAX[k]}" value="${p.s[sub][k]??""}" oninput="setv(${i},${k},this)"></td>`).join("")}<td class="c"><b id="t${i}">${done?t:""}</b></td><td class="c"><span class="pill ${done?grade(t):""}" id="g${i}">${done?grade(t):""}</span></td></tr>`}).join("")+`</tbody></table></div><button class="btn" onclick="saveNow()">💾 Save scores</button><button class="x" style="margin-top:12px;width:100%;padding:10px" onclick="zeroAll(this)">Reset all scores to 0</button><div class="mu" style="text-align:center;margin-top:4px">Sets every CA and exam score, for every subject, to 0 for this class and term. Attendance is not changed.</div>`}
+ S.map((p,i)=>{const t=tot(p,sub),isDone=entered(p,sub);return `<tr><td class="nm">${i+1}. ${esc(p.n)}</td>${[0,1,2,3].map(k=>`<td><input type="number" inputmode="numeric" min="0" max="${MAX[k]}" value="${p.s[sub][k]??""}" oninput="setv(${i},${k},this)"></td>`).join("")}<td class="c"><b id="t${i}">${isDone?t:""}</b></td><td class="c"><span class="pill ${isDone?grade(t):""}" id="g${i}">${isDone?grade(t):""}</span></td></tr>`}).join("")+`</tbody></table></div><button class="btn" onclick="saveNow()">💾 Save scores</button><button class="x" style="margin-top:12px;width:100%;padding:10px" onclick="zeroAll(this)">Reset all scores to 0</button><div class="mu" style="text-align:center;margin-top:4px">Sets every CA and exam score, for every subject, to 0 for this class and term. Attendance is not changed.</div>`}
 function setC(k,el){let v=Math.max(0,Math.floor(+el.value||0));CFG[k]=v;if(k=="days")S.forEach(p=>{if(p.a>v)p.a=v});save()}
 function setA(i,el){let v=el.value===""?null:Math.max(0,Math.min(CFG.days,Math.floor(+el.value)));if(v!==null&&+el.value!==v)el.value=v;S[i].a=v;save()}
-function setv(i,k,el){let v=el.value===""?null:Math.max(0,Math.min(MAX[k],+el.value));if(v!==null&&+el.value!==v)el.value=v;S[i].s[sub][k]=v;if(!Array.isArray(S[i].entered))S[i].entered=SUB.map((_,j)=>(S[i].s[j]||[]).some(x=>x!==null&&x!==undefined&&x!==""));S[i].entered[sub]=S[i].s[sub].some(x=>x!==null&&x!==undefined&&x!=="");save();
- const t=tot(S[i],sub),done=isEntered(S[i],sub);document.getElementById("t"+i).textContent=done?t:"";const g=document.getElementById("g"+i);g.textContent=done?grade(t):"";g.className="pill "+(done?grade(t):"")}
-function docHtml(p){const t=all(p),a=avg(p),pr=a>=70?"Excellent":a>=60?"Very Good":a>=50?"Good":a>=40?"Pass":"Weak",
+function setv(i,k,el){let v=el.value===""?null:Math.max(0,Math.min(MAX[k],+el.value));if(v!==null&&+el.value!==v)el.value=v;S[i].s[sub][k]=v;if(!Array.isArray(S[i].entered))S[i].entered=SUB.map((_,j)=>(S[i].s[j]||[]).some(x=>x!==null&&x!==undefined&&x!==""));S[i].entered[sub]=(S[i].s[sub]||[]).some(x=>x!==null&&x!==undefined&&x!=="");save();
+ const t=tot(S[i],sub),isDone=entered(S[i],sub);document.getElementById("t"+i).textContent=isDone?t:"";const g=document.getElementById("g"+i);g.textContent=isDone?grade(t):"";g.className="pill "+(isDone?grade(t):"")}
+function docHtml(p){const t=all(p),a=avg(p),obtainable=completedCount(p)*100,pr=a>=70?"Excellent":a>=60?"Very Good":a>=50?"Good":a>=40?"Pass":"Weak",
  tr=a>=70?"An Excellent Result, Keep it up":a>=60?"Very Good Result, Keep it up":a>=50?"Good Performance":a>=40?"Pass, Try Harder next term":"Need Improvement";
- const rows=SUB.map((s,i)=>{const r=p.s[i]||[],done=isEntered(p,i),T=tot(p,i);return `<tr class="sub"><td>${s}</td><td class="c">${done?(r[0]??""):""}</td><td class="c">${done?(r[1]??""):""}</td><td class="c">${done?(r[2]??""):""}</td><td class="c">${done?(r[3]??""):""}</td><td class="c b">${done?T:""}</td><td class="c b">${done?grade(T):""}</td><td class="r">${done?remark(T):""}</td></tr>`}).join("");
+ const rows=SUB.map((s,i)=>{const r=p.s[i]||[],done=entered(p,i),T=tot(p,i);return `<tr class="sub"><td>${s}</td><td class="c">${done?num(r[0]):""}</td><td class="c">${done?num(r[1]):""}</td><td class="c">${done?num(r[2]):""}</td><td class="c">${done?num(r[3]):""}</td><td class="c b">${done?T:""}</td><td class="c b">${done?grade(T):""}</td><td class="r">${done?remark(T):""}</td></tr>`}).join("");
  const G=[["70 - 100","EXCELLENT","A"],["60 - 69","VERY GOOD","B"],["50 - 59","GOOD","C"],["40 - 49","PASS","D"],["0 - 39","WEAK","E"]];
  return `<div class="doc"><div style="display:flex;gap:8px;align-items:stretch"><img src="${BAN2}" alt="Al-Hikmah Islamic Academy" style="flex:1;min-width:0;display:block;object-fit:contain;object-position:left"><div ${tab=="report"&&S.indexOf(p)>=0?`onclick="photoMenu(${S.indexOf(p)})"`:""} style="width:92px;border:1px solid #000;display:flex;align-items:center;justify-content:center;text-align:center;font:700 8px Arial;color:#888;background:#fff;overflow:hidden">${p.img?`<img src="${p.img}" alt="" style="width:100%;height:auto;display:block">`:"PASSPORT<br>PHOTO"}</div></div><div style="font:700 8.5px Arial;text-align:center;margin:3px 0;color:#000">MM 36 Makarfi Road Kawo Kaduna & LL 18 Beaver Crescent Kawo Kaduna  |  070 3233 0090, 081 5509 9616, 080 2888 4449</div>
  <div class="ttl"><b>TERMINAL REPORT SHEET</b></div>
@@ -288,7 +288,7 @@ function docHtml(p){const t=all(p),a=avg(p),pr=a>=70?"Excellent":a>=60?"Very Goo
  <table><colgroup><col style="width:31%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:15%"></colgroup>
  <tr><th rowspan="1" style="height:34px">SUBJECT</th><th>1ST C.A<small>20%</small></th><th>2ND C.A<small>20%</small></th><th>3RD C.A<small>20%</small></th><th>EXAM<small>40%</small></th><th>TOTAL<small>100%</small></th><th>GRADE</th><th>REMARK</th></tr>${rows}</table><div class="gap"></div>
  <table><colgroup><col style="width:17%"><col style="width:10%"><col style="width:20%"><col style="width:17%"><col style="width:22%"><col style="width:14%"></colgroup>
- <tr><td class="b">Total Marks</td><td class="c">${t}</td><td class="b">Obtainable Mark</td><td class="c">${completedCount(p)*100}</td><td class="b">Days School Opened</td><td class="c">${CFG.days}</td></tr>
+ <tr><td class="b">Total Marks</td><td class="c">${t}</td><td class="b">Obtainable Mark</td><td class="c">${obtainable}</td><td class="b">Days School Opened</td><td class="c">${CFG.days}</td></tr>
  <tr><td class="b">Average</td><td class="c">${a.toFixed(1)}</td><td class="b">Position</td><td class="c">${pr}</td><td class="b">Attendance</td><td class="c">${p.a??""}</td></tr></table>
  <div class="ln" style="margin-top:14px"><span class="b">Class Teacher’s Remark:</span><span style="font-size:13px">${tr}</span></div>
  <div class="ln"><span class="b">Head Teacher Remark:</span><span style="font-size:14px;margin-left:30px">Satisfactory</span></div>
@@ -307,7 +307,7 @@ async function mkPdf(list){const {PDFDocument,StandardFonts,rgb}=PDFLib,pdf=awai
  const ban=await pdf.embedJpg(Uint8Array.from(atob(BAN2.split(",")[1]),c=>c.charCodeAt(0)));
  const L=28,W=539,K=rgb(0,0,0),G=rgb(.5,.5,.5);
  for(let k=0;k<list.length;k++){say(`Preparing ${k+1} of ${list.length}…`);await new Promise(r=>setTimeout(r,0));
-  const p=list[k],pg=pdf.addPage([595,842]),Y=y=>842-y,t=all(p),a=avg(p),
+  const p=list[k],pg=pdf.addPage([595,842]),Y=y=>842-y,t=all(p),a=avg(p),obtainable=completedCount(p)*100,
    pr=a>=70?"Excellent":a>=60?"Very Good":a>=50?"Good":a>=40?"Pass":"Weak",
    tr=a>=70?"An Excellent Result, Keep it up":a>=60?"Very Good Result, Keep it up":a>=50?"Good Performance":a>=40?"Pass, Try Harder next term":"Need Improvement";
   const wd=(f,s,x)=>f.widthOfTextAtSize(x,s);
@@ -326,9 +326,9 @@ async function mkPdf(list){const {PDFDocument,StandardFonts,rgb}=PDFLib,pdf=awai
   const ws=[.31,.09,.09,.09,.09,.09,.09,.15],hd=[["SUBJECT"],["1ST C.A","20%"],["2ND C.A","20%"],["3RD C.A","20%"],["EXAM","40%"],["TOTAL","100%"],["GRADE"],["REMARK"]];let x=L;
   hd.forEach((h,i)=>{const w=ws[i]*W;cell(x,y,w,34,"",{});const sz=7.5;if(h[1]){const a0=ok(h[0]),a1=ok(h[1]);pg.drawText(a0,{x:x+(w-wd(B,sz,a0))/2,y:Y(y+13),size:sz,font:B,color:K});pg.drawLine({start:{x,y:Y(y+17)},end:{x:x+w,y:Y(y+17)},thickness:.7,color:K});pg.drawText(a1,{x:x+(w-wd(B,sz,a1))/2,y:Y(y+28),size:sz,font:B,color:K})}else{const a0=ok(h[0]);pg.drawText(a0,{x:x+(w-wd(B,sz+.5,a0))/2,y:Y(y+20),size:sz+.5,font:B,color:K})}x+=w});y+=34;
   const rh=Math.max(12,Math.min(24,Math.floor(353/Math.max(1,SUB.length))));
-  SUB.forEach((s,i)=>{const r=p.s[i]||[],done=isEntered(p,i),T=tot(p,i);row(ws,rh,[s,done?String(r[0]??""):"",done?String(r[1]??""):"",done?String(r[2]??""):"",done?String(r[3]??""):"",done?String(T):"",done?grade(T):"",done?remark(T):""],[{s:11},{c:1},{c:1},{c:1},{c:1},{c:1,b:1},{c:1,b:1},{s:10}])});y+=8;
+  SUB.forEach((s,i)=>{const r=p.s[i]||[],done=entered(p,i),T=tot(p,i);row(ws,rh,[s,done?String(num(r[0])):"",done?String(num(r[1])):"",done?String(num(r[2])):"",done?String(num(r[3])):"",done?String(T):"",done?grade(T):"",done?remark(T):""],[{s:11},{c:1},{c:1},{c:1},{c:1},{c:1,b:1},{c:1,b:1},{s:10}])});y+=8;
   const sw=[.17,.10,.20,.17,.22,.14];
-  row(sw,18,["Total Marks",String(t),"Obtainable Mark",String(completedCount(p)*100),"Days School Opened",String(CFG.days)],[{b:1},{c:1},{b:1},{c:1},{b:1},{c:1}]);
+  row(sw,18,["Total Marks",String(t),"Obtainable Mark",String(obtainable),"Days School Opened",String(CFG.days)],[{b:1},{c:1},{b:1},{c:1},{b:1},{c:1}]);
   row(sw,18,["Average",a.toFixed(1),"Position",pr,"Attendance",String(p.a??"")],[{b:1},{c:1},{b:1},{c:1},{b:1},{c:1}]);
   const rem=(lab,val)=>{y+=22;const lw=wd(B,10,lab);pg.drawText(lab,{x:L+6,y:Y(y),size:10,font:B,color:K});pg.drawText(ok(val),{x:L+6+lw+8,y:Y(y),size:11,font:F,color:K});pg.drawLine({start:{x:L+6,y:Y(y+3)},end:{x:L+W-6,y:Y(y+3)},thickness:.7,color:K})};
   y+=4;rem("Class Teacher’s Remark:",tr);rem("Head Teacher Remark:","Satisfactory");y+=18;
@@ -351,7 +351,7 @@ function fit(){const d=document.querySelector(".doc");if(!d)return;const s=Math.
 addEventListener("resize",fit);
 function confirm_(){const b=document.querySelector(".btn.alt");if(b.dataset.s){return true}b.dataset.s=1;b.textContent="Tap again to confirm reset";return false}
 async function share(){const p=S[sel],m=document.getElementById("msg");
- const tx=`Al-Hikmah Islamic Academy\n${p.n}\n${cn()[0]} (${cn()[1]}) · ${TT[trm()-1]} ${AY} Session\n`+SUB.map((s,i)=>`${s}: ${tot(p,i)} (${grade(tot(p,i))})`).join("\n")+`\nTotal: ${all(p)}/${CFG.om} · Avg ${avg(p).toFixed(1)} · Position ${ord(pos(p))}\nRemark: ${remark(avg(p))}`;
+ const tx=`Al-Hikmah Islamic Academy\n${p.n}\n${cn()[0]} (${cn()[1]}) · ${TT[trm()-1]} ${AY} Session\n`+SUB.map((s,i)=>entered(p,i)?`${s}: ${tot(p,i)} (${grade(tot(p,i))})`:null).filter(Boolean).join("\n")+`\nTotal: ${all(p)}/${completedCount(p)*100} · Avg ${avg(p).toFixed(1)} · Position ${ord(pos(p))}\nRemark: ${remark(avg(p))}`;
  try{if(navigator.share){await navigator.share({text:tx});return}}catch(e){}
  try{await navigator.clipboard.writeText(tx);m.textContent="Report copied — paste into WhatsApp or SMS"}catch(e){m.textContent="Copy not available here"}}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;render();scrollTo(0,0)});render();lbSave(false);initSync();

@@ -85,8 +85,13 @@
     scoreRows.forEach(row => {
       const p = pupilIndex[row.student_id], i = subjectIndex[row.subject_id];
       if (!p || i === undefined) return;
-      p.entered[i] = !!row.is_entered;
-      p.s[i] = row.is_entered ? [row.ca1,row.ca2,row.ca3,row.exam] : [null,null,null,null];
+      if (row.is_entered) {
+        p.entered[i] = true;
+        p.s[i] = [row.ca1,row.ca2,row.ca3,row.exam];
+      } else {
+        p.entered[i] = false;
+        p.s[i] = [null,null,null,null];
+      }
     });
     const detailByStudent = Object.create(null);
     detailRows.forEach(d => { detailByStudent[d.student_id] = d; });
@@ -127,15 +132,24 @@
       }
       const scorePayload = (active.subjects || []).map((subject, i) => {
         const row = pupil.s[i] || [];
-        const entered = Array.isArray(pupil.entered) ? !!pupil.entered[i] : row.some(v => v !== null && v !== undefined && v !== '');
-        return { student_id: studentId, term_id: termId, subject_id: subject.id, ca1: row[0] == null || row[0] === '' ? 0 : Number(row[0]), ca2: row[1] == null || row[1] === '' ? 0 : Number(row[1]), ca3: row[2] == null || row[2] === '' ? 0 : Number(row[2]), exam: row[3] == null || row[3] === '' ? 0 : Number(row[3]), is_entered: entered, ca1_max: 20, ca2_max: 20, ca3_max: 20, exam_max: 40, updated_by: userId };
+        const isEntered = Array.isArray(pupil.entered) ? !!pupil.entered[i] : row.some(v => v !== null && v !== undefined && v !== '');
+        return { student_id: studentId, term_id: termId, subject_id: subject.id, ca1: row[0] == null || row[0] === '' ? 0 : Number(row[0]), ca2: row[1] == null || row[1] === '' ? 0 : Number(row[1]), ca3: row[2] == null || row[2] === '' ? 0 : Number(row[2]), exam: row[3] == null || row[3] === '' ? 0 : Number(row[3]), is_entered: isEntered, ca1_max: 20, ca2_max: 20, ca3_max: 20, exam_max: 40, updated_by: userId };
       });
       if (scorePayload.length) {
         const scores = await client.from('student_scores').upsert(scorePayload, { onConflict: 'student_id,term_id,subject_id' });
         if (scores.error) throw scores.error;
       }
-      const enteredRows = (pupil.s || []).filter((row, i) => Array.isArray(pupil.entered) ? !!pupil.entered[i] : (row || []).some(v => v !== null && v !== undefined && v !== ''));
-      const average = enteredRows.length ? enteredRows.reduce((sum,row) => sum + (row || []).reduce((a,v) => a + (v == null || v === '' ? 0 : Number(v)), 0), 0) / enteredRows.length : 0;
+      const completed = (active.subjects || []).reduce((n, subject, i) => {
+        const row = pupil.s[i] || [];
+        const isEntered = Array.isArray(pupil.entered) ? !!pupil.entered[i] : row.some(v => v !== null && v !== undefined && v !== '');
+        return n + (isEntered ? 1 : 0);
+      }, 0);
+      const completedTotal = (active.subjects || []).reduce((sum, subject, i) => {
+        const row = pupil.s[i] || [];
+        const isEntered = Array.isArray(pupil.entered) ? !!pupil.entered[i] : row.some(v => v !== null && v !== undefined && v !== '');
+        return sum + (isEntered ? row.reduce((a,v) => a + (v == null || v === '' ? 0 : Number(v)), 0) : 0);
+      }, 0);
+      const average = completed ? completedTotal / completed : 0;
       const [overallGrade, overallRemark] = gradeRemark(average);
       const existing = await client.from('student_report_details').select('teacher_comment,head_teacher_comment').eq('student_id', studentId).eq('term_id', termId).maybeSingle();
       if (existing.error) throw existing.error;
