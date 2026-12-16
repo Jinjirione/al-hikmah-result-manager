@@ -538,7 +538,7 @@ var rows=subs.map(function(s,i){
     '<table><colgroup><col style="width:31%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:15%"></colgroup>'+
     '<tr><th rowspan="1" style="height:34px">SUBJECT</th><th>1ST C.A<small>20%</small></th><th>2ND C.A<small>20%</small></th><th>3RD C.A<small>20%</small></th><th>EXAM<small>40%</small></th><th>TOTAL<small>100%</small></th><th>GRADE</th><th>REMARK</th></tr>'+rows+'</table><div class="gap"></div>'+
     '<table><colgroup><col style="width:17%"><col style="width:10%"><col style="width:20%"><col style="width:17%"><col style="width:22%"><col style="width:14%"></colgroup>'+
-    '<tr><td class="b">Total Marks</td><td class="c">'+t+'</td><td class="b">Obtainable Mark</td><td class="c">'+(cfg.om||subs.length*100)+'</td><td class="b">Days School Opened</td><td class="c">'+(cfg.days||'')+'</td></tr>'+
+    '<tr><td class="b">Total Marks</td><td class="c">'+t+'</td><td class="b">Obtainable Mark</td><td class="c">'+(count*100)+'</td><td class="b">Days School Opened</td><td class="c">'+(cfg.days||'')+'</td></tr>'+
     '<tr><td class="b">Average</td><td class="c">'+a.toFixed(1)+'</td><td class="b">Position</td><td class="c">'+pr+'</td><td class="b">Attendance</td><td class="c">'+(p.a==null?'':p.a)+'</td></tr></table>'+
     '<div class="ln" style="margin-top:14px"><span class="b">Class Teacher’s Remark:</span><span style="font-size:13px">'+tr+'</span></div>'+
     '<div class="ln"><span class="b">Head Teacher Remark:</span><span style="font-size:14px;margin-left:30px">Satisfactory</span></div>'+
