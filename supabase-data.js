@@ -126,16 +126,14 @@
       }
       const scorePayload = (active.subjects || []).map((subject, i) => {
         const row = pupil.s[i] || [];
-        return { student_id: studentId, term_id: termId, subject_id: subject.id, ca1: row[0], ca2: row[1], ca3: row[2], exam: row[3], is_entered: row.some(v => v !== null && v !== undefined && v !== ''), ca1_max: 20, ca2_max: 20, ca3_max: 20, exam_max: 40, updated_by: userId };
+        return { student_id: studentId, term_id: termId, subject_id: subject.id, ca1: row[0] == null || row[0] === '' ? 0 : Number(row[0]), ca2: row[1] == null || row[1] === '' ? 0 : Number(row[1]), ca3: row[2] == null || row[2] === '' ? 0 : Number(row[2]), exam: row[3] == null || row[3] === '' ? 0 : Number(row[3]), ca1_max: 20, ca2_max: 20, ca3_max: 20, exam_max: 40, updated_by: userId };
       });
       if (scorePayload.length) {
         const scores = await client.from('student_scores').upsert(scorePayload, { onConflict: 'student_id,term_id,subject_id' });
         if (scores.error) throw scores.error;
       }
-      const completedRows = (pupil.s || []).filter(row => Array.isArray(row) && row.length >= 4 && row.slice(0,4).every(v => v !== null && v !== undefined && v !== ''));
-      const completedTotal = completedRows.reduce((sum,row) => sum + row.slice(0,4).reduce((a,v) => a + Number(v), 0), 0);
-      const average = completedRows.length ? completedTotal / completedRows.length : null;
-      const [overallGrade, overallRemark] = average === null ? [null, null] : gradeRemark(average);
+      const average = (pupil.s || []).reduce((sum,row) => sum + (row || []).reduce((a,v) => a + (v == null || v === '' ? 0 : Number(v)), 0), 0) / (active.subjects.length || 1);
+      const [overallGrade, overallRemark] = gradeRemark(average);
       const existing = await client.from('student_report_details').select('teacher_comment,head_teacher_comment').eq('student_id', studentId).eq('term_id', termId).maybeSingle();
       if (existing.error) throw existing.error;
       const detail = await client.from('student_report_details').upsert({
