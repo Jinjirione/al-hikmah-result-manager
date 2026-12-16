@@ -375,11 +375,41 @@ footer{padding-block:18px 26px;color:var(--muted);font-size:.85rem;border-top:1p
   }
 
   /* scoring helpers, same rules as the Result Manager */
-  var num=function(v){return v==null||v===''?0:+v};
-  var rowTot=function(r){return (r||[]).reduce(function(a,v){return a+num(v)},0)};
-  var allTot=function(p){return (p.s||[]).reduce(function(a,r){return a+rowTot(r)},0)};
-  var grade=function(t){return t>=70?'A':t>=60?'B':t>=50?'C':t>=40?'D':'E'};
-  var remark=function(t){return t>=70?'Excellent':t>=60?'Very Good':t>=50?'Good':t>=40?'Pass':'Weak'};
+  
+  var num=function(v){
+    return v==null||v===''?0:+v;
+  };
+
+  var hasScores=function(r){
+    return (r||[]).some(function(v){
+      return v!==null&&v!==undefined&&v!=='';
+    });
+  };
+
+  var rowTot=function(r){
+    return hasScores(r)?
+      (r||[]).reduce(function(a,v){return a+num(v)},0):'';
+  };
+
+  var allTot=function(p){
+    return (p.s||[]).reduce(function(a,r){
+      return a+(hasScores(r)?rowTot(r):0);
+    },0);
+  };
+
+  var enteredSubjects=function(p){
+    return (p.s||[]).filter(hasScores).length;
+  };
+
+  var grade=function(t){
+    return t>=70?'A':t>=60?'B':t>=50?'C':t>=40?'D':'E';
+  };
+
+  var remark=function(t){
+    return t>=70?'Excellent':t>=60?'Very Good':
+      t>=50?'Good':t>=40?'Pass':'Weak';
+  };
+
   var ord=function(n){return n+(['th','st','nd','rd'][(n%100>10&&n%100<14)?0:Math.min(n%10,4)%4]||'th')};
   function fmtD(iso){var d=new Date(iso+'T00:00:00');if(isNaN(d))return '';var m=MON[d.getMonth()];return ord(d.getDate())+' '+m.charAt(0)+m.slice(1).toLowerCase()+', '+d.getFullYear()}
 
