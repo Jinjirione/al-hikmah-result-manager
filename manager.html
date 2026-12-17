@@ -64,7 +64,7 @@ const yy=String(new Date().getFullYear()).slice(2);Object.keys(DB).forEach(k=>DB
 if(ca&&typeof saveA=="function")saveA();if(ch)save();return ch}
 const save=()=>{try{localStorage.setItem("rm_pn_db",JSON.stringify(DB))}catch(e){}syncSoon();if(window.AHIA_QUEUE_SAVE)window.AHIA_QUEUE_SAVE()};
 const num=v=>v==null||v===""?0:+v;const scoreEntered=v=>v!==null&&v!==undefined&&v!=="";const subjectComplete=(p,i)=>(p.s[i]||[]).length>=4&&(p.s[i]||[]).slice(0,4).every(scoreEntered);const completedSubjects=p=>SUB.reduce((n,_,i)=>n+(subjectComplete(p,i)?1:0),0);const obtainable=p=>completedSubjects(p)*100;const tot=(p,i)=>subjectComplete(p,i)?p.s[i].slice(0,4).reduce((a,v)=>a+num(v),0):null;const grade=t=>t==null?"":t>=70?"A":t>=60?"B":t>=50?"C":t>=40?"D":"E";const remark=t=>t==null?"":t>=70?"Excellent":t>=60?"Very Good":t>=50?"Good":t>=40?"Pass":"Weak";const all=p=>SUB.reduce((a,_,i)=>a+(tot(p,i)??0),0);const avg=p=>completedSubjects(p)?all(p)/completedSubjects(p):0;
-const pos=p=>{const t=all(p);return 1+S.filter(x=>all(x)>t).length};
+const pos=p=>remark(avg(p));
 const ord=n=>n+(["th","st","nd","rd"][(n%100>10&&n%100<14)?0:Math.min(n%10,4)%4]||"th");
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const $=document.getElementById("app");
