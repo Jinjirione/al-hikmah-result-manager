@@ -258,7 +258,53 @@ function listTab(){
  <div class="mu" style="margin:12px 0 4px">Import pupils (Excel .xlsx, CSV or pasted names)</div>
  <label for="imf" class="btn alt" style="display:block;text-align:center;cursor:pointer;margin-top:0">📁 Choose file</label><input type="file" id="imf" accept=".xlsx,.csv,.txt,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onchange="impFile(this)" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
  <textarea id="imt" rows="3" placeholder="Or paste names here, one per line" style="margin-top:6px;width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px"></textarea>
- <button class="btn" onclick="impText()">Import pasted names</button><div class="mu" id="msgi" style="margin-top:4px"></div>${trBlock()}</details>`+(list.length?`<div class="sc hm"><table><colgroup><col style="width:11%"><col style="width:41%"><col style="width:13%"><col style="width:17%"><col style="width:18%"></colgroup><thead><tr><th>Pos</th><th>Name</th><th>Sex</th><th>Photo</th><th></th></tr></thead><tbody>`+list.map(({p,i})=>`<tr onclick="sel=${i};tab='report';render()"><td>${ord(pos(p))}</td><td class="nm">${esc(p.n)}<div class="mu" style="font-size:11px">${esc(p.id||"")}</div></td><td><button class="x" style="margin:0;padding:3px 0;min-width:30px" onclick="event.stopPropagation();setG(${i})">${p.g||"–"}</button></td><td><button class="x" style="margin:0;padding:0;border:0;width:34px;height:34px;border-radius:50%;overflow:hidden;background:var(--bg);font-size:16px" onclick="event.stopPropagation();photoMenu(${i})">${p.img?`<img src="${p.img}" alt="" style="width:34px;height:34px;object-fit:cover;display:block">`:"📷"}</button></td><td><button class="x" style="margin:0;padding:5px 6px" onclick="event.stopPropagation();delP(${i},this)">✕</button></td></tr>`).join("")+`</tbody></table></div>`:`<div class="card mu" style="text-align:center">No pupils found.</div>`)}
+ <button class="btn" onclick="impText()">Import pasted names</button><div class="mu" id="msgi" style="margin-top:4px"></div>${trBlock()}</details>`+(list.length?`<div class="sc hm"><table><colgroup><col style="width:11%"><col style="width:41%"><col style="width:13%"><col style="width:17%"><col style="width:18%"></colgroup><thead><tr><th>Pos</th><th>Name</th><th>Sex</th><th>Photo</th><th></th></tr></thead><tbody>`+list.map(({p,i})=>`<tr onclick="pupilMenu(${i})"><td>${ord(pos(p))}</td><td class="nm">${esc(p.n)}<div class="mu" style="font-size:11px">${esc(p.id||"")}</div></td><td><button class="x" style="margin:0;padding:3px 0;min-width:30px" onclick="event.stopPropagation();setG(${i})">${p.g||"–"}</button></td><td><button class="x" style="margin:0;padding:0;border:0;width:34px;height:34px;border-radius:50%;overflow:hidden;background:var(--bg);font-size:16px" onclick="event.stopPropagation();photoMenu(${i})">${p.img?`<img src="${p.img}" alt="" style="width:34px;height:34px;object-fit:cover;display:block">`:"📷"}</button></td><td><button class="x" style="margin:0;padding:5px 6px" onclick="event.stopPropagation();delP(${i},this)">✕</button></td></tr>`).join("")+`</tbody></table></div>`:`<div class="card mu" style="text-align:center">No pupils found.</div>`)}
+function closePupilMenu(){const e=document.getElementById("pupilMenu");if(e)e.remove()}
+function pupilMenu(i){
+ const p=S[i];if(!p)return;closePupilMenu();
+ const d=document.createElement("div");d.id="pupilMenu";
+ d.style.cssText="position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:15px";
+ d.innerHTML=`<div class="card" style="width:290px;text-align:center;margin:0">
+ <b style="font-size:18px">${esc(p.n)}</b>
+ <button class="btn" onclick="closePupilMenu();viewPupil(${i})">View Profile</button>
+ <button class="btn alt" onclick="closePupilMenu();photoMenu(${i})">Update Photo</button>
+ <button class="btn alt" onclick="closePupilMenu();viewPupilID(${i})">View ID</button>
+ <button class="btn alt" onclick="closePupilMenu();editPupil(${i})">Edit Profile</button>
+ <button class="x" style="width:100%;padding:10px;color:var(--tx)" onclick="closePupilMenu()">Cancel</button>
+ </div>`;
+ d.onclick=e=>{if(e.target===d)closePupilMenu()};
+ document.body.appendChild(d)
+}
+function viewPupil(i){
+ const p=S[i];if(!p)return;
+ const d=document.createElement("div");d.className="card";
+ d.style.cssText="position:fixed;inset:15px;z-index:50;margin:auto;max-width:340px;height:max-content;text-align:center";
+ d.innerHTML=`<h3>PUPIL PROFILE</h3>${p.img?`<img src="${p.img}" style="width:100px;height:100px;border-radius:50%;object-fit:cover">`:""}
+ <p><b>Name:</b> ${esc(p.n)}</p><p><b>Sex:</b> ${esc(p.g||"Not entered")}</p>
+ <p><b>Admission ID:</b> ${esc(p.id||"Not assigned")}</p>
+ <button class="btn" onclick="this.parentNode.remove()">Close</button>`;
+ document.body.appendChild(d)
+}
+function viewPupilID(i){
+ const p=S[i];if(!p)return;
+ const d=document.createElement("div");d.className="card";
+ d.style.cssText="position:fixed;inset:15px;z-index:50;margin:auto;max-width:340px;height:max-content;text-align:center";
+ d.innerHTML=`<h3>AL-HIKMAH ISLAMIC ACADEMY</h3><p>PUPIL ID CARD</p>
+ ${p.img?`<img src="${p.img}" style="width:90px;height:90px;border-radius:50%;object-fit:cover">`:""}
+ <h3>${esc(p.n)}</h3><p>Admission No: <b>${esc(p.id||"Not assigned")}</b></p>
+ <button class="btn" onclick="window.print()">Print ID</button>
+ <button class="btn alt" onclick="this.parentNode.remove()">Close</button>`;
+ document.body.appendChild(d)
+}
+function editPupil(i){
+ const p=S[i];if(!p)return;
+ const n=prompt("Pupil full name:",p.n);if(n===null)return;
+ if(!n.trim()){alert("Name cannot be empty.");return}
+ const g=prompt("Sex: enter M or F",p.g||"");if(g===null)return;
+ const sex=g.trim().toUpperCase();
+ if(sex&&sex!=="M"&&sex!=="F"){alert("Enter M or F.");return}
+ p.n=n.trim().toUpperCase();p.g=sex;save();render()
+    }
 function scores(){if(!SUB.length)return clsBar()+'<div class="card mu">No subjects yet. Add one on the Home tab.</div>';const hd=`${clsBar()}<select onchange="sub=+this.value;render()">${SUB.map((s,i)=>`<option value="${i}" ${i==sub?"selected":""}>${s}</option>`).join("")}<option value="-1" ${sub<0?"selected":""}>Attendance (days present)</option></select><button class="btn" style="margin:8px 0" onclick="saveNow()">💾 Save scores</button>`;
  if(sub<0)return hd+S.map((p,i)=>`<div class="card row"><b>${i+1}. ${esc(p.n)}</b><span style="display:flex;align-items:center;gap:6px;width:130px"><input type="number" inputmode="numeric" min="0" max="${CFG.days}" value="${p.a??""}" oninput="setA(${i},this)"><span class="mu">/${CFG.days}</span></span></div>`).join("");
  return hd+`<div class="sc"><table><colgroup><col style="width:30%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:11%"><col style="width:11%"></colgroup>
