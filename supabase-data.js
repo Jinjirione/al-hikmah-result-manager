@@ -55,7 +55,7 @@
     const section = await getSection(className, arm, term.id);
     const [subRes, enrolRes] = await Promise.all([
       client.from('class_subjects').select('subject_id,sort_order,subjects(id,name)').eq('section_id', section.id).order('sort_order'),
-      client.from('student_enrolments').select('student_id,students!inner(id,admission_number,full_name,gender)').eq('section_id', section.id).eq('term_id', term.id)
+      client.from('student_enrolments').select('student_id,students!inner(id,admission_number,full_name,gender,date_of_birth)').eq('section_id', section.id).eq('term_id', term.id)
     ]);
     if (subRes.error) throw subRes.error;
     if (enrolRes.error) throw enrolRes.error;
@@ -64,7 +64,7 @@
       const st = Array.isArray(x.students) ? x.students[0] : x.students;
       if (!st) return null;
       idByAdmission[st.admission_number] = st.id;
-      return { sid: st.id, n: st.full_name, id: st.admission_number, g: st.gender === 'Male' ? 'M' : st.gender === 'Female' ? 'F' : '', s: subjects.map(() => [null,null,null,null]), a: null };
+      return { sid: st.id, n: st.full_name, id: st.admission_number, g: st.gender === 'Male' ? 'M' : st.gender === 'Female' ? 'F' : '', dob: st.date_of_birth || '', s: subjects.map(() => [null,null,null,null]), a: null };
     }).filter(Boolean);
     const studentIds = pupils.map(p => p.sid);
     let scoreRows = [], detailRows = [];
@@ -114,10 +114,21 @@
       const alreadyEnrolled = !!studentId;
       if (!studentId) {
         if (!isAdmin) throw new Error('Only the school administrator can add new pupil records. Ask the administrator to add this pupil first.');
-        const created = await client.from('students').insert({ admission_number: pupil.id, full_name: pupil.n, gender: pupil.g === 'M' ? 'Male' : pupil.g === 'F' ? 'Female' : null, section_id: sectionId, active: true }).select('id').single();
+        const created = await client.from('students').insert({ admission_number: pupil.id, full_name: pupil.n, gender: pupil.g === 'M' ? 'Male' : pupil.g === 'F' ? 'Female' : null, date_of_birth: pupil.dob || null, section_id: sectionId, active: true }).select('id').single();
         if (created.error) throw created.error;
         studentId = created.data.id;
         pupil.sid = studentId;
+        idByAdmission[pupil.id] = studentId;
+      } else {
+        // Keep the existing pupil's profile fields in sync with the Edit Profile form.
+        // Do not change section_id or enrolments here: class placement is managed separately.
+        const profileUpdate = await client.from('students').update({
+          admission_number: pupil.id,
+          full_name: pupil.n,
+          gender: pupil.g === 'M' ? 'Male' : pupil.g === 'F' ? 'Female' : null,
+          date_of_birth: pupil.dob || null
+        }).eq('id', studentId).select('id').single();
+        if (profileUpdate.error) throw profileUpdate.error;
         idByAdmission[pupil.id] = studentId;
       }
       if (!alreadyEnrolled) {
@@ -126,7 +137,7 @@
       }
       const scorePayload = (active.subjects || []).map((subject, i) => {
         const row = pupil.s[i] || [];
-        return { student_id: studentId, term_id: termId, subject_id: subject.id, ca1: row[0] == null || row[0] === '' ? 0 : Number(row[0]), ca2: row[1] == null || row[1] === '' ? 0 : Number(row[1]), ca3: row[2] == null || row[2] === '' ? 0 : Number(row[2]), exam: row[3] == null || row[3] === '' ? 0 : Number(row[3]), ca1_max: 20, ca2_max: 20, ca3_max: 20, exam_max: 40, updated_by: userId };
+        return { student_id: studentId, term_id: termId, subject_id: subject.id, ca1: row[0], ca2: row[1], ca3: row[2], exam: row[3], ca1_max: 20, ca2_max: 20, ca3_max: 20, exam_max: 40, updated_by: userId };
       });
       if (scorePayload.length) {
         const scores = await client.from('student_scores').upsert(scorePayload, { onConflict: 'student_id,term_id,subject_id' });
