@@ -143,7 +143,9 @@
         const scores = await client.from('student_scores').upsert(scorePayload, { onConflict: 'student_id,term_id,subject_id' });
         if (scores.error) throw scores.error;
       }
-      const average = (pupil.s || []).reduce((sum,row) => sum + (row || []).reduce((a,v) => a + (v == null || v === '' ? 0 : Number(v)), 0), 0) / (active.subjects.length || 1);
+      const enteredRows = (pupil.s || []).filter(row => Array.isArray(row) && row.length >= 4 && row.slice(0, 4).every(v => v != null && v !== '') && row.slice(0, 4).some(v => Number(v) > 0));
+      const enteredTotal = enteredRows.reduce((sum,row) => sum + row.slice(0, 4).reduce((a,v) => a + Number(v), 0), 0);
+      const average = enteredRows.length ? enteredTotal / enteredRows.length : 0;
       const [overallGrade, overallRemark] = gradeRemark(average);
       const existing = await client.from('student_report_details').select('teacher_comment,head_teacher_comment').eq('student_id', studentId).eq('term_id', termId).maybeSingle();
       if (existing.error) throw existing.error;
@@ -160,41 +162,6 @@
     lastSync = Date.now();
     updSync();
   }
-
-  // Remove only this pupil's enrolment in the currently selected class and term.
-  // Student profiles and historical scores/reports are intentionally retained.
-  window.AHIA_DELETE_PUPIL = async function (pupil) {
-    if (!pupil) throw new Error('Pupil record was not found.');
-    if (!active || active.key !== cur) throw new Error('The selected class is still loading. Please try again.');
-    const studentId = pupil.sid || idByAdmission[pupil.id];
-    if (!studentId) throw new Error('This pupil has not finished syncing to Supabase. Wait a moment and try again.');
-
-    const sessionResult = await client.auth.getUser();
-    if (sessionResult.error || !sessionResult.data.user) {
-      throw new Error('Your login session has expired. Please sign in again.');
-    }
-
-    const removed = await client.from('student_enrolments')
-      .delete()
-      .eq('student_id', studentId)
-      .eq('section_id', active.section.id)
-      .eq('term_id', active.term.id)
-      .select('student_id');
-    if (removed.error) throw removed.error;
-
-    // PostgREST may return zero rows when RLS silently prevents the delete.
-    // Verify that the enrolment is actually gone before changing the screen.
-    const check = await client.from('student_enrolments')
-      .select('student_id')
-      .eq('student_id', studentId)
-      .eq('section_id', active.section.id)
-      .eq('term_id', active.term.id)
-      .maybeSingle();
-    if (check.error) throw check.error;
-    if (check.data) {
-      throw new Error('Supabase did not delete this enrolment. Check the student_enrolments DELETE policy for your signed-in account.');
-    }
-  };
 
   window.AHIA_QUEUE_SAVE = function () {
     clearTimeout(saveTimer);

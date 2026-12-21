@@ -73,7 +73,7 @@ if(typeof ARCH!="undefined")ARCH.forEach(a=>(a.p||[]).forEach(p=>{if(fix(p))ca=1
 const yy=String(new Date().getFullYear()).slice(2);Object.keys(DB).forEach(k=>DB[k].p.forEach(p=>{if(!p.id){mx++;p.id="AIA/CON/"+yy+"/"+String(mx).padStart(3,"0");ch=1}}));
 if(ca&&typeof saveA=="function")saveA();if(ch)save();return ch}
 const save=()=>{try{localStorage.setItem("rm_pn_db",JSON.stringify(DB))}catch(e){}syncSoon();if(window.AHIA_QUEUE_SAVE)window.AHIA_QUEUE_SAVE()};
-const num=v=>v==null||v===""?0:+v;const scoreEntered=v=>v!==null&&v!==undefined&&v!=="";const subjectComplete=(p,i)=>(p.s[i]||[]).length>=4&&(p.s[i]||[]).slice(0,4).every(scoreEntered);const completedSubjects=p=>SUB.reduce((n,_,i)=>n+(subjectComplete(p,i)?1:0),0);const obtainable=p=>completedSubjects(p)*100;const tot=(p,i)=>subjectComplete(p,i)?p.s[i].slice(0,4).reduce((a,v)=>a+num(v),0):null;const grade=t=>t==null?"":t>=70?"A":t>=60?"B":t>=50?"C":t>=40?"D":"E";const remark=t=>t==null?"":t>=70?"Excellent":t>=60?"Very Good":t>=50?"Good":t>=40?"Pass":"Weak";const all=p=>SUB.reduce((a,_,i)=>a+(tot(p,i)??0),0);const avg=p=>completedSubjects(p)?all(p)/completedSubjects(p):0;
+const num=v=>v==null||v===""?0:+v;const scoreEntered=v=>v!==null&&v!==undefined&&v!=="";const subjectComplete=(p,i)=>(p.s[i]||[]).length>=4&&(p.s[i]||[]).slice(0,4).every(scoreEntered);const subjectHasMarks=(p,i)=>subjectComplete(p,i)&&(p.s[i]||[]).slice(0,4).some(v=>num(v)>0);const completedSubjects=p=>SUB.reduce((n,_,i)=>n+(subjectHasMarks(p,i)?1:0),0);const obtainable=p=>completedSubjects(p)*100;const tot=(p,i)=>subjectComplete(p,i)?p.s[i].slice(0,4).reduce((a,v)=>a+num(v),0):null;const grade=t=>t==null?"":t>=70?"A":t>=60?"B":t>=50?"C":t>=40?"D":"E";const remark=t=>t==null?"":t>=70?"Excellent":t>=60?"Very Good":t>=50?"Good":t>=40?"Pass":"Weak";const all=p=>SUB.reduce((a,_,i)=>a+(tot(p,i)??0),0);const avg=p=>completedSubjects(p)?all(p)/completedSubjects(p):0;
 const pos=p=>1+S.filter(q=>avg(q)>avg(p)).length;
 const ord=n=>n+(["th","st","nd","rd"][(n%100>10&&n%100<14)?0:Math.min(n%10,4)%4]||"th");
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -236,23 +236,7 @@ function setG(i){const p=S[i];p.g=p.g=="M"?"F":p.g=="F"?"":"M";save();render()}
 function addP(){const n=document.getElementById("np").value.trim().toUpperCase();if(!n)return;mp=1;S.push({n,g:(document.getElementById("ng")||{}).value||"",s:SUB.map(()=>[null,null,null,null]),a:CFG.days});sortS(S);save();render()}
 function addS(){const n=document.getElementById("ns").value.trim();if(!n)return;mg=1;SUB.push(n);S.forEach(p=>p.s.push([null,null,null,null]));CFG.om=SUB.length*100;save();render()}
 function two(b){if(b.dataset.c)return 1;b.dataset.c=1;b.textContent="Sure?"}
-async function delP(i,b){
- if(!two(b))return;
- const pupil=S[i];if(!pupil)return;
- if(typeof window.AHIA_DELETE_PUPIL!=="function"){
-  toast("Cloud deletion is not ready. Please wait for the Supabase connection and try again.");
-  b.dataset.c="";b.textContent="Remove";return;
- }
- b.disabled=true;b.textContent="Removing…";
- try{
-  await window.AHIA_DELETE_PUPIL(pupil);
-  const at=S.indexOf(pupil);if(at>=0)S.splice(at,1);
-  sel=0;save();render();toast("Pupil removed from this class and term ✓");
- }catch(error){
-  b.disabled=false;b.dataset.c="";b.textContent="Remove";
-  toast("Could not remove pupil: "+(error&&error.message?error.message:"Please try again."));
- }
-}
+function delP(i,b){if(!two(b))return;S.splice(i,1);sel=0;save();render()}
 function zeroAll(b){if(!two(b))return;S.forEach(p=>{p.s=p.s.map(()=>[0,0,0,0])});save();render()}
 const sayI=t=>{const m=document.getElementById("msgi");if(m)m.textContent=t};
 function addNames(arr){const ex=new Set(S.map(p=>p.n.toUpperCase()));let n=0,d=0;for(let v of arr){let g="";if(v&&typeof v=="object"){g=v.g||"";v=v.n}v=String(v??"").replace(/\s+/g," ").trim().toUpperCase();if(!v)continue;if(ex.has(v)){d++;continue}ex.add(v);S.push({n:v,g,s:SUB.map(()=>[null,null,null,null]),a:CFG.days});n++}mp=1;sortS(S);save();render();sayI(n+(n==1?" pupil":" pupils")+" added"+(d?", "+d+" skipped (already in this class)":"")+".")}
