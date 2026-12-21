@@ -85,7 +85,12 @@
     scoreRows.forEach(row => {
       const p = pupilIndex[row.student_id], i = subjectIndex[row.subject_id];
       if (!p || i === undefined) return;
-      p.s[i] = [row.ca1,row.ca2,row.ca3,row.exam];
+      const values = [row.ca1,row.ca2,row.ca3,row.exam];
+      // Supabase may return default zeros for an untouched subject. An all-zero row
+      // is treated as unentered; a genuine zero in a partly/otherwise scored row is retained.
+      p.s[i] = values.every(v => v !== null && v !== undefined && v !== '' && Number(v) === 0)
+        ? [null,null,null,null]
+        : values;
     });
     const detailByStudent = Object.create(null);
     detailRows.forEach(d => { detailByStudent[d.student_id] = d; });
@@ -143,9 +148,7 @@
         const scores = await client.from('student_scores').upsert(scorePayload, { onConflict: 'student_id,term_id,subject_id' });
         if (scores.error) throw scores.error;
       }
-      const enteredRows = (pupil.s || []).filter(row => Array.isArray(row) && row.length >= 4 && row.slice(0, 4).every(v => v != null && v !== '') && row.slice(0, 4).some(v => Number(v) > 0));
-      const enteredTotal = enteredRows.reduce((sum,row) => sum + row.slice(0, 4).reduce((a,v) => a + Number(v), 0), 0);
-      const average = enteredRows.length ? enteredTotal / enteredRows.length : 0;
+      const average = (pupil.s || []).reduce((sum,row) => sum + (row || []).reduce((a,v) => a + (v == null || v === '' ? 0 : Number(v)), 0), 0) / (active.subjects.length || 1);
       const [overallGrade, overallRemark] = gradeRemark(average);
       const existing = await client.from('student_report_details').select('teacher_comment,head_teacher_comment').eq('student_id', studentId).eq('term_id', termId).maybeSingle();
       if (existing.error) throw existing.error;

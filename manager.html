@@ -64,6 +64,9 @@ let DB={},cur=SK,S,SUB,CFG,tab="home",sub=0,sel=0,q="",mg=0,mp=0;
 const blank=()=>({p:[],subs:[...DSUB],cfg:{om:900,days:110}});
 try{const d=localStorage.getItem("rm_pn_db");if(d)DB=JSON.parse(d);else{const x=localStorage.getItem("rm_pn_girls"),c=localStorage.getItem("rm_pn_cfg");if(x)DB[SK]={p:JSON.parse(x),subs:[...DSUB],cfg:Object.assign({om:900,days:110},c?JSON.parse(c):{})}}}catch(e){}
 Object.keys(DB).forEach(k=>{const n=k.replace(/\|Girls$/,"|A").replace(/\|Boys$/,"|B");if(n!=k&&!DB[n]){DB[n]=DB[k]}if(n!=k)delete DB[k]});
+// Legacy compatibility: old score rows stored four default zeros for subjects never entered.
+// Treat an all-zero subject row as unentered; individual genuine zero scores alongside other marks remain visible.
+Object.keys(DB).forEach(k=>(DB[k].p||[]).forEach(p=>(p.s||[]).forEach((r,i)=>{if(Array.isArray(r)&&r.length>=4&&r.slice(0,4).every(v=>v!==null&&v!==undefined&&v!==""&&Number(v)===0))p.s[i]=[null,null,null,null]})));
 if(!DB[SK])DB[SK]={p:JSON.parse(JSON.stringify(SEED)),subs:[...DSUB],cfg:{om:900,days:110}};
 function use(k){cur=k;if(!DB[k]){const c=k.split("|"),t=+(c[2]||1);if(t>1){const pk=c[0]+"|"+c[1]+(t>2?"|"+(t-1):""),o=DB[pk]||blank();DB[k]={p:o.p.map(p=>({n:p.n,id:p.id,s:o.subs.map(()=>[null,null,null,null]),a:o.cfg.days})),subs:[...o.subs],cfg:{om:o.cfg.om,days:o.cfg.days,res:""}}}else DB[k]=blank()}
 S=DB[k].p;SUB=DB[k].subs;CFG=DB[k].cfg;if(CFG.res===undefined)CFG.res=k==SK?"11TH JANUARY, 2027":"";if(CFG.iso===undefined)CFG.iso=k==SK?"2027-01-11":"";sub=0;sel=0;q=""}use(SK);
