@@ -236,7 +236,23 @@ function setG(i){const p=S[i];p.g=p.g=="M"?"F":p.g=="F"?"":"M";save();render()}
 function addP(){const n=document.getElementById("np").value.trim().toUpperCase();if(!n)return;mp=1;S.push({n,g:(document.getElementById("ng")||{}).value||"",s:SUB.map(()=>[null,null,null,null]),a:CFG.days});sortS(S);save();render()}
 function addS(){const n=document.getElementById("ns").value.trim();if(!n)return;mg=1;SUB.push(n);S.forEach(p=>p.s.push([null,null,null,null]));CFG.om=SUB.length*100;save();render()}
 function two(b){if(b.dataset.c)return 1;b.dataset.c=1;b.textContent="Sure?"}
-function delP(i,b){if(!two(b))return;S.splice(i,1);sel=0;save();render()}
+async function delP(i,b){
+ if(!two(b))return;
+ const pupil=S[i];if(!pupil)return;
+ if(typeof window.AHIA_DELETE_PUPIL!=="function"){
+  toast("Cloud deletion is not ready. Please wait for the Supabase connection and try again.");
+  b.dataset.c="";b.textContent="Remove";return;
+ }
+ b.disabled=true;b.textContent="Removing…";
+ try{
+  await window.AHIA_DELETE_PUPIL(pupil);
+  const at=S.indexOf(pupil);if(at>=0)S.splice(at,1);
+  sel=0;save();render();toast("Pupil removed from this class and term ✓");
+ }catch(error){
+  b.disabled=false;b.dataset.c="";b.textContent="Remove";
+  toast("Could not remove pupil: "+(error&&error.message?error.message:"Please try again."));
+ }
+}
 function zeroAll(b){if(!two(b))return;S.forEach(p=>{p.s=p.s.map(()=>[0,0,0,0])});save();render()}
 const sayI=t=>{const m=document.getElementById("msgi");if(m)m.textContent=t};
 function addNames(arr){const ex=new Set(S.map(p=>p.n.toUpperCase()));let n=0,d=0;for(let v of arr){let g="";if(v&&typeof v=="object"){g=v.g||"";v=v.n}v=String(v??"").replace(/\s+/g," ").trim().toUpperCase();if(!v)continue;if(ex.has(v)){d++;continue}ex.add(v);S.push({n:v,g,s:SUB.map(()=>[null,null,null,null]),a:CFG.days});n++}mp=1;sortS(S);save();render();sayI(n+(n==1?" pupil":" pupils")+" added"+(d?", "+d+" skipped (already in this class)":"")+".")}

@@ -161,6 +161,41 @@
     updSync();
   }
 
+  // Remove only this pupil's enrolment in the currently selected class and term.
+  // Student profiles and historical scores/reports are intentionally retained.
+  window.AHIA_DELETE_PUPIL = async function (pupil) {
+    if (!pupil) throw new Error('Pupil record was not found.');
+    if (!active || active.key !== cur) throw new Error('The selected class is still loading. Please try again.');
+    const studentId = pupil.sid || idByAdmission[pupil.id];
+    if (!studentId) throw new Error('This pupil has not finished syncing to Supabase. Wait a moment and try again.');
+
+    const sessionResult = await client.auth.getUser();
+    if (sessionResult.error || !sessionResult.data.user) {
+      throw new Error('Your login session has expired. Please sign in again.');
+    }
+
+    const removed = await client.from('student_enrolments')
+      .delete()
+      .eq('student_id', studentId)
+      .eq('section_id', active.section.id)
+      .eq('term_id', active.term.id)
+      .select('student_id');
+    if (removed.error) throw removed.error;
+
+    // PostgREST may return zero rows when RLS silently prevents the delete.
+    // Verify that the enrolment is actually gone before changing the screen.
+    const check = await client.from('student_enrolments')
+      .select('student_id')
+      .eq('student_id', studentId)
+      .eq('section_id', active.section.id)
+      .eq('term_id', active.term.id)
+      .maybeSingle();
+    if (check.error) throw check.error;
+    if (check.data) {
+      throw new Error('Supabase did not delete this enrolment. Check the student_enrolments DELETE policy for your signed-in account.');
+    }
+  };
+
   window.AHIA_QUEUE_SAVE = function () {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
