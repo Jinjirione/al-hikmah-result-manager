@@ -55,7 +55,7 @@
     const section = await getSection(className, arm, term.id);
     const [subRes, enrolRes] = await Promise.all([
       client.from('class_subjects').select('subject_id,sort_order,subjects(id,name)').eq('section_id', section.id).order('sort_order'),
-      client.from('student_enrolments').select('student_id,students!inner(id,admission_number,full_name,gender,date_of_birth)').eq('section_id', section.id).eq('term_id', term.id)
+      client.from('student_enrolments').select('student_id,students!inner(id,admission_number,full_name,gender)').eq('section_id', section.id).eq('term_id', term.id)
     ]);
     if (subRes.error) throw subRes.error;
     if (enrolRes.error) throw enrolRes.error;
@@ -64,7 +64,7 @@
       const st = Array.isArray(x.students) ? x.students[0] : x.students;
       if (!st) return null;
       idByAdmission[st.admission_number] = st.id;
-      return { sid: st.id, n: st.full_name, id: st.admission_number, g: st.gender === 'Male' ? 'M' : st.gender === 'Female' ? 'F' : '', dob: st.date_of_birth || '', s: subjects.map(() => [null,null,null,null]), a: null };
+      return { sid: st.id, n: st.full_name, id: st.admission_number, g: st.gender === 'Male' ? 'M' : st.gender === 'Female' ? 'F' : '', s: subjects.map(() => [null,null,null,null]), a: null };
     }).filter(Boolean);
     const studentIds = pupils.map(p => p.sid);
     let scoreRows = [], detailRows = [];
@@ -85,11 +85,8 @@
     scoreRows.forEach(row => {
       const p = pupilIndex[row.student_id], i = subjectIndex[row.subject_id];
       if (!p || i === undefined) return;
-      const values = [row.ca1,row.ca2,row.ca3,row.exam];
-      // Keep database NULLs as blank inputs and preserve genuine numeric zeroes.
-      // The database migration makes the score columns nullable so blanks and 0
-      // remain distinct after saving and reloading.
-      p.s[i] = values.map(v => v === null || v === undefined || v === '' ? null : Number(v));
+      // Keep database NULLs as genuinely blank values; numeric zero remains zero.
+      p.s[i] = [row.ca1 ?? null, row.ca2 ?? null, row.ca3 ?? null, row.exam ?? null];
     });
     const detailByStudent = Object.create(null);
     detailRows.forEach(d => { detailByStudent[d.student_id] = d; });
@@ -118,21 +115,10 @@
       const alreadyEnrolled = !!studentId;
       if (!studentId) {
         if (!isAdmin) throw new Error('Only the school administrator can add new pupil records. Ask the administrator to add this pupil first.');
-        const created = await client.from('students').insert({ admission_number: pupil.id, full_name: pupil.n, gender: pupil.g === 'M' ? 'Male' : pupil.g === 'F' ? 'Female' : null, date_of_birth: pupil.dob || null, section_id: sectionId, active: true }).select('id').single();
+        const created = await client.from('students').insert({ admission_number: pupil.id, full_name: pupil.n, gender: pupil.g === 'M' ? 'Male' : pupil.g === 'F' ? 'Female' : null, section_id: sectionId, active: true }).select('id').single();
         if (created.error) throw created.error;
         studentId = created.data.id;
         pupil.sid = studentId;
-        idByAdmission[pupil.id] = studentId;
-      } else {
-        // Keep the existing pupil's profile fields in sync with the Edit Profile form.
-        // Do not change section_id or enrolments here: class placement is managed separately.
-        const profileUpdate = await client.from('students').update({
-          admission_number: pupil.id,
-          full_name: pupil.n,
-          gender: pupil.g === 'M' ? 'Male' : pupil.g === 'F' ? 'Female' : null,
-          date_of_birth: pupil.dob || null
-        }).eq('id', studentId).select('id').single();
-        if (profileUpdate.error) throw profileUpdate.error;
         idByAdmission[pupil.id] = studentId;
       }
       if (!alreadyEnrolled) {
@@ -141,22 +127,30 @@
       }
       const scorePayload = (active.subjects || []).map((subject, i) => {
         const row = pupil.s[i] || [];
+        const nullableScore = value => value == null || value === '' ? null : Number(value);
         return {
           student_id: studentId, term_id: termId, subject_id: subject.id,
-          // Explicit NULL means "not entered"; numeric 0 remains a genuine score.
-          ca1: row[0] == null || row[0] === '' ? null : Number(row[0]),
-          ca2: row[1] == null || row[1] === '' ? null : Number(row[1]),
-          ca3: row[2] == null || row[2] === '' ? null : Number(row[2]),
-          exam: row[3] == null || row[3] === '' ? null : Number(row[3]),
-          ca1_max: 20, ca2_max: 20, ca3_max: 20, exam_max: 40, updated_by: userId
+          ca1: nullableScore(row[0]), ca2: nullableScore(row[1]),
+          ca3: nullableScore(row[2]), exam: nullableScore(row[3]),
+          ca1_max: 20, ca2_max: 20, ca3_max: 20, exam_max: 40,
+          updated_by: userId
         };
       });
       if (scorePayload.length) {
         const scores = await client.from('student_scores').upsert(scorePayload, { onConflict: 'student_id,term_id,subject_id' });
         if (scores.error) throw scores.error;
       }
-      const average = (pupil.s || []).reduce((sum,row) => sum + (row || []).reduce((a,v) => a + (v == null || v === '' ? 0 : Number(v)), 0), 0) / (active.subjects.length || 1);
-      const [overallGrade, overallRemark] = gradeRemark(average);
+      // Match the report manager: a subject counts only when all four score
+      // fields have been entered. A genuine 0 is entered; null/blank is not.
+      const completedSubjectTotals = (pupil.s || []).map(row => {
+        const scores = (row || []).slice(0, 4);
+        if (scores.length < 4 || scores.some(value => value == null || value === '')) return null;
+        return scores.reduce((sum, value) => sum + Number(value), 0);
+      }).filter(total => total !== null);
+      const average = completedSubjectTotals.length
+        ? completedSubjectTotals.reduce((sum, total) => sum + total, 0) / completedSubjectTotals.length
+        : null;
+      const [overallGrade, overallRemark] = average === null ? [null, null] : gradeRemark(average);
       const existing = await client.from('student_report_details').select('teacher_comment,head_teacher_comment').eq('student_id', studentId).eq('term_id', termId).maybeSingle();
       if (existing.error) throw existing.error;
       const detail = await client.from('student_report_details').upsert({
