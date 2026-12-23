@@ -201,16 +201,19 @@
   let publicationBusy = false;
   async function getPublicationStatus() {
     if (!active || active.key !== cur) throw new Error('Wait for the selected class to finish loading.');
-    const result = await client.from('result_publications').select('is_published,published_at,updated_at')
-      .eq('section_id', active.section.id).eq('term_id', active.term.id).maybeSingle();
+    // Existing schema stores one publication row per class section.
+    // The section already points to its academic term through class_sections.term_id.
+    const result = await client.from('result_publications')
+      .select('section_id,published,published_at,published_by,updated_at')
+      .eq('section_id', active.section.id).maybeSingle();
     if (result.error) throw result.error;
-    publicationStatus = result.data || { is_published: false };
+    publicationStatus = result.data || { published: false };
     return publicationStatus;
   }
   window.AHIA_PUBLICATION_CARD = function () {
-    const label = publicationStatus && publicationStatus.is_published ? 'Published' : 'Not published';
-    const color = publicationStatus && publicationStatus.is_published ? 'var(--ok)' : 'var(--bad)';
-    return `<div class="card"><b>Parent result publication</b><div class="mu">${cn()[0]} (${cn()[1]}) · ${TT[trm()-1]} · ${AY} SESSION</div><div style="font-weight:700;color:${color}" id="ahiaPubStatus">${label}</div><div class="mu">Saving scores does not publish them. Only an administrator can make this class and term visible to parents.</div>${window.AHIA_IS_ADMIN ? `<button class="btn" id="ahiaPubToggle" onclick="AHIA_TOGGLE_PUBLICATION()">${publicationStatus && publicationStatus.is_published ? 'Unpublish results' : 'Publish results'}</button>` : '<div class="mu">Publication controls are available to administrators only.</div>'}<button class="btn alt" onclick="AHIA_REFRESH_PUBLICATION()">Refresh status</button><div class="mu" id="ahiaPubMessage" role="status" style="margin-top:4px"></div></div>`;
+    const label = publicationStatus && publicationStatus.published ? 'Published' : 'Not published';
+    const color = publicationStatus && publicationStatus.published ? 'var(--ok)' : 'var(--bad)';
+    return `<div class="card"><b>Parent result publication</b><div class="mu">${cn()[0]} (${cn()[1]}) · ${TT[trm()-1]} · ${AY} SESSION</div><div style="font-weight:700;color:${color}" id="ahiaPubStatus">${label}</div><div class="mu">Saving scores does not publish them. Only an administrator can make this class and term visible to parents.</div>${window.AHIA_IS_ADMIN ? `<button class="btn" id="ahiaPubToggle" onclick="AHIA_TOGGLE_PUBLICATION()">${publicationStatus && publicationStatus.published ? 'Unpublish results' : 'Publish results'}</button>` : '<div class="mu">Publication controls are available to administrators only.</div>'}<button class="btn alt" onclick="AHIA_REFRESH_PUBLICATION()">Refresh status</button><div class="mu" id="ahiaPubMessage" role="status" style="margin-top:4px"></div></div>`;
   };
   window.AHIA_IS_ADMIN = false;
   window.AHIA_REFRESH_PUBLICATION = async function () {
@@ -223,16 +226,26 @@
     const button = document.getElementById('ahiaPubToggle');
     if (publicationBusy) return;
     if (!window.AHIA_IS_ADMIN) { if (msg) msg.textContent = 'Only an administrator can publish results.'; return; }
-    const publish = !(publicationStatus && publicationStatus.is_published);
+    const publish = !(publicationStatus && publicationStatus.published);
     const action = publish ? 'publish' : 'unpublish';
     if (!confirm('Are you sure you want to ' + action + ' results for ' + active.key + ', ' + AY + '?')) return;
     publicationBusy = true; if (button) { button.disabled = true; button.textContent = 'Please wait…'; }
     try {
       // Flush current scores before publication so parents never see an older saved version.
       await persistCurrent();
-      const result = await client.from('result_publications').upsert({
-        section_id: active.section.id, term_id: active.term.id, is_published: publish
-      }, { onConflict: 'section_id,term_id' });
+      // Match the existing table: section_id is the publication key and
+      // published is the status column. Term is resolved through class_sections.
+      const existingPublication = await client.from('result_publications')
+        .select('section_id').eq('section_id', active.section.id).maybeSingle();
+      if (existingPublication.error) throw existingPublication.error;
+
+      const result = existingPublication.data
+        ? await client.from('result_publications').update({ published: publish })
+            .eq('section_id', active.section.id)
+        : await client.from('result_publications').insert({
+            section_id: active.section.id,
+            published: publish
+          });
       if (result.error) throw result.error;
       await getPublicationStatus();
       if (msg) msg.textContent = publish ? 'Results published successfully.' : 'Results unpublished. Parents can no longer view them.';
