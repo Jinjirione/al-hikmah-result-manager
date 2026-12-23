@@ -97,6 +97,8 @@
     if (typeof __ahiaOriginalUse === 'function') __ahiaOriginalUse(key);
     if (key === cur) render();
     active = { key, section, term, subjects };
+    if (typeof getPublicationStatus === 'function') { try { await getPublicationStatus(); } catch (e) { publicationStatus = null; } }
+    if (key === cur && typeof render === 'function') render();
     SYNC = 'ok';
     updSync();
   }
@@ -109,6 +111,7 @@
     const roleResult = await client.from('profiles').select('role').eq('id', userId).single();
     if (roleResult.error) throw roleResult.error;
     const isAdmin = roleResult.data.role === 'admin';
+    window.AHIA_IS_ADMIN = isAdmin;
     const sectionId = active.section.id, termId = active.term.id;
     for (const pupil of S) {
       let studentId = pupil.sid || idByAdmission[pupil.id];
@@ -192,6 +195,52 @@
     if (window.AHIA_LOAD_SECTION) window.AHIA_LOAD_SECTION(key);
   };
 
+
+  // Manual publication controls for the currently selected class and term.
+  let publicationStatus = null;
+  let publicationBusy = false;
+  async function getPublicationStatus() {
+    if (!active || active.key !== cur) throw new Error('Wait for the selected class to finish loading.');
+    const result = await client.from('result_publications').select('is_published,published_at,updated_at')
+      .eq('section_id', active.section.id).eq('term_id', active.term.id).maybeSingle();
+    if (result.error) throw result.error;
+    publicationStatus = result.data || { is_published: false };
+    return publicationStatus;
+  }
+  window.AHIA_PUBLICATION_CARD = function () {
+    const label = publicationStatus && publicationStatus.is_published ? 'Published' : 'Not published';
+    const color = publicationStatus && publicationStatus.is_published ? 'var(--ok)' : 'var(--bad)';
+    return `<div class="card"><b>Parent result publication</b><div class="mu">${cn()[0]} (${cn()[1]}) · ${TT[trm()-1]} · ${AY} SESSION</div><div style="font-weight:700;color:${color}" id="ahiaPubStatus">${label}</div><div class="mu">Saving scores does not publish them. Only an administrator can make this class and term visible to parents.</div>${window.AHIA_IS_ADMIN ? `<button class="btn" id="ahiaPubToggle" onclick="AHIA_TOGGLE_PUBLICATION()">${publicationStatus && publicationStatus.is_published ? 'Unpublish results' : 'Publish results'}</button>` : '<div class="mu">Publication controls are available to administrators only.</div>'}<button class="btn alt" onclick="AHIA_REFRESH_PUBLICATION()">Refresh status</button><div class="mu" id="ahiaPubMessage" role="status" style="margin-top:4px"></div></div>`;
+  };
+  window.AHIA_IS_ADMIN = false;
+  window.AHIA_REFRESH_PUBLICATION = async function () {
+    const msg = document.getElementById('ahiaPubMessage');
+    try { await getPublicationStatus(); if (typeof render === 'function') render(); }
+    catch (error) { if (msg) msg.textContent = error.message || 'Could not refresh publication status.'; }
+  };
+  window.AHIA_TOGGLE_PUBLICATION = async function () {
+    const msg = document.getElementById('ahiaPubMessage');
+    const button = document.getElementById('ahiaPubToggle');
+    if (publicationBusy) return;
+    if (!window.AHIA_IS_ADMIN) { if (msg) msg.textContent = 'Only an administrator can publish results.'; return; }
+    const publish = !(publicationStatus && publicationStatus.is_published);
+    const action = publish ? 'publish' : 'unpublish';
+    if (!confirm('Are you sure you want to ' + action + ' results for ' + active.key + ', ' + AY + '?')) return;
+    publicationBusy = true; if (button) { button.disabled = true; button.textContent = 'Please wait…'; }
+    try {
+      // Flush current scores before publication so parents never see an older saved version.
+      await persistCurrent();
+      const result = await client.from('result_publications').upsert({
+        section_id: active.section.id, term_id: active.term.id, is_published: publish
+      }, { onConflict: 'section_id,term_id' });
+      if (result.error) throw result.error;
+      await getPublicationStatus();
+      if (msg) msg.textContent = publish ? 'Results published successfully.' : 'Results unpublished. Parents can no longer view them.';
+      if (typeof render === 'function') render();
+    } catch (error) { if (msg) msg.textContent = 'Publication failed: ' + (error.message || 'Please try again.'); }
+    finally { publicationBusy = false; if (button) button.disabled = false; }
+  };
+
   syncCard = function () {
     return `<div class="card"><b>Supabase connection</b><div class="mu" style="margin-top:6px">${SYNC === 'ok' ? 'Connected. Pupil enrolments, scores and report details are stored in the school database.' : 'Connecting to the school database…'}</div><div class="mu" style="margin-top:6px">Term archives and downloadable backups still use the existing device storage; cloud archive/backup migration is not included yet.</div></div>`;
   };
@@ -203,6 +252,10 @@
       if (sessionError) throw sessionError;
       if (!sessionData.session) throw new Error('Please sign in again.');
       await loadSection(cur);
+      const profile = await client.from('profiles').select('role').eq('id', sessionData.session.user.id).single();
+      window.AHIA_IS_ADMIN = !profile.error && profile.data && profile.data.role === 'admin';
+      try { await getPublicationStatus(); } catch (statusError) { console.warn('[Al-Hikmah] Publication status:', statusError.message); }
+      if (typeof render === 'function') render();
     } catch (error) {
       SYNC = 'err'; updSync();
       notify('Supabase setup needs attention: ' + (error && error.message ? error.message : 'Unable to load the class.'));

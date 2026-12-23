@@ -311,7 +311,7 @@ footer{padding-block:18px 26px;color:var(--muted);font-size:.85rem;border-top:1p
       <div class="card">
         <p>Enter 1st, 2nd and 3rd CA and exam scores, record attendance, manage subjects, save report cards as PDF and archive each term.</p>
         <a class="btn btn-primary" href="manager.html">Open Result Manager</a>
-        <p class="hint">Everything saved in the Result Manager is published to the Result Checker automatically. Each pupil's ID (like AIA/CON/26/001) is under the name on the List tab; parents enter it on the Check Result page.</p>
+        <p class="hint">Results are saved securely by the school. Parents can view a report only after an administrator publishes that class and term. Each pupil's ID is shown under the name on the List tab.</p>
       </div>
     </section>
 
@@ -487,13 +487,19 @@ footer{padding-block:18px 26px;color:var(--muted);font-size:.85rem;border-top:1p
     var parts=cv.split('|'),cls=parts[0],arm=parts[1];
     var key=cls+'|'+arm+(state.term>1?'|'+state.term:'');
     btn.disabled=true;btn.textContent='Checking…';
-    var D;
-    try{D=await loadData()}finally{btn.disabled=false;btn.textContent='View result'}
-    var rec=findRecord(D,year,key);
-    if(!rec){fail(err,'No results have been published for '+cls+' ('+arm+'), '+TERMS[state.term]+', '+year+' yet. Check the class, term and year, or ask the school office.');return}
-    var p=rec.p.filter(function(x){return normId(x.id)===normId(id)})[0];
-    if(!p){fail(err,'No pupil with that ID number was found in '+cls+' ('+arm+'). Check the ID number and class, then try again.');return}
-    var any=(p.s||[]).some(function(r){return (r||[]).some(function(v){return v!=null&&v!==''})});
+    var rec=null;
+    try{
+      if(!supa) throw new Error('The online result checker is not configured. Please contact the school office.');
+      var lookup=await supa.rpc('get_published_student_result',{
+        p_year:year,p_term_number:state.term,p_class_name:cls,p_arm:arm,p_admission_number:id
+      });
+      if(lookup.error) throw lookup.error;
+      rec=lookup.data;
+    }catch(x){fail(err,x&&x.message?x.message:'Unable to check the result. Please try again later.');return}
+    finally{btn.disabled=false;btn.textContent='View result'}
+    if(!rec||rec.published!==true||!Array.isArray(rec.p)||!rec.p.length){fail(err,'No result is currently published for this student, class, term and academic year. Please check the details or contact the school office.');return}
+    var p=rec.p[0];
+    var any=(p.s||[]).some(function(r){return (r||[]).length>=4&&(r||[]).slice(0,4).every(function(v){return v!=null&&v!==''})});
     if(!any){fail(err,'Scores for '+p.n+' have not been entered for '+TERMS[state.term]+', '+year+' yet. Check back later.');return}
     renderResult(p,rec,cls,arm,year,state.term);
     show('result-view');
@@ -503,8 +509,9 @@ footer{padding-block:18px 26px;color:var(--muted);font-size:.85rem;border-top:1p
   function docHtml(p,rec,cls,arm,year,term){
     var subs=rec.subs||[],cfg=rec.cfg||{},list=rec.p;
     
-var t=allTot(p);
-var count=enteredSubjects(p);
+var completeRows=(p.s||[]).filter(function(r){return (r||[]).length>=4&&(r||[]).slice(0,4).every(function(v){return v!=null&&v!==''})});
+var t=completeRows.reduce(function(sum,r){return sum+r.slice(0,4).reduce(function(a,v){return a+num(v)},0)},0);
+var count=completeRows.length;
 var a=count?t/count:0;
 
 var pr=a>=70?'Excellent (A)':a>=60?'Very Good':a>=50?'Good':a>=40?'Pass':'Weak';
@@ -534,7 +541,7 @@ var rows=subs.map(function(s,i){
     '<table><colgroup><col style="width:23%"><col style="width:29%"><col style="width:23%"><col style="width:25%"></colgroup>'+
     '<tr><td class="b">Student Name</td><td>'+esc(p.n)+'</td><td class="b">Academic Year</td><td class="c">'+esc(year)+' SESSION</td></tr>'+
     '<tr><td class="b">Class</td><td>'+esc(cls)+' ('+esc(arm)+')</td><td class="b">Term</td><td class="c">'+TERMS[term].toUpperCase()+'</td></tr>'+
-    '<tr><td class="b">No. in Class</td><td>'+list.length+'</td><td class="b">Resumption Date</td><td class="c">'+res+'</td></tr></table><div class="gap"></div>'+
+    '<tr><td class="b">No. in Class</td><td>'+(rec.class_size||list.length)+'</td><td class="b">Resumption Date</td><td class="c">'+res+'</td></tr></table><div class="gap"></div>'+
     '<table><colgroup><col style="width:31%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:15%"></colgroup>'+
     '<tr><th rowspan="1" style="height:34px">SUBJECT</th><th>1ST C.A<small>20%</small></th><th>2ND C.A<small>20%</small></th><th>3RD C.A<small>20%</small></th><th>EXAM<small>40%</small></th><th>TOTAL<small>100%</small></th><th>GRADE</th><th>REMARK</th></tr>'+rows+'</table><div class="gap"></div>'+
     '<table><colgroup><col style="width:17%"><col style="width:10%"><col style="width:20%"><col style="width:17%"><col style="width:22%"><col style="width:14%"></colgroup>'+

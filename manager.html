@@ -260,7 +260,7 @@ const TITLES={home:"Home",list:"List",scores:"Scores",report:"Report",archive:"A
 function render(){ensureIds();document.getElementById("hl").textContent=cn()[0]+" ("+cn()[1]+") · "+TT[trm()-1]+" "+AY+" SESSION · "+S.length+" pupils"+(SYNC=="ok"?" · ☁ online":"");document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t==tab));
  $.innerHTML=(TITLES[tab]?ttl(TITLES[tab]):"")+(tab=="home"?home():tab=="details"?pageD():tab=="subjects"?pageS():tab=="settings"?pageSet():tab=="list"?listTab():tab=="scores"?scores():tab=="archive"?archive():report());fit();}
 function home(){
- return `${clsBar()}${acard()}<div class="card mu"><b style="color:var(--tx)">Published automatically</b><br>Every score saved here shows in the Result Checker on the portal. Parents need the pupil\u2019s ID (like AIA/CON/26/001), shown under each name on the List tab.</div>
+ return `${clsBar()}${acard()}${window.AHIA_PUBLICATION_CARD?window.AHIA_PUBLICATION_CARD():""}<div class="card mu"><b style="color:var(--tx)">Manual publication</b><br>Saved scores are not visible to parents until an administrator publishes this class and term. Parents need the pupil\u2019s ID (like AIA/CON/26/001), shown under each name on the List tab.</div>
  
  <button class="btn" onclick="pdfAll(0)">Export all report cards (PDF)</button><button class="btn alt" onclick="pdfAll(1)">Share all with teachers (PDF)</button><div class="mu" id="msg" style="text-align:center;margin:8px 0"></div>`}
 function listTab(){
