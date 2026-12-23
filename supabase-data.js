@@ -86,11 +86,10 @@
       const p = pupilIndex[row.student_id], i = subjectIndex[row.subject_id];
       if (!p || i === undefined) return;
       const values = [row.ca1,row.ca2,row.ca3,row.exam];
-      // Supabase may return default zeros for an untouched subject. An all-zero row
-      // is treated as unentered; a genuine zero in a partly/otherwise scored row is retained.
-      p.s[i] = values.every(v => v !== null && v !== undefined && v !== '' && Number(v) === 0)
-        ? [null,null,null,null]
-        : values;
+      // Keep database NULLs as blank inputs and preserve genuine numeric zeroes.
+      // The database migration makes the score columns nullable so blanks and 0
+      // remain distinct after saving and reloading.
+      p.s[i] = values.map(v => v === null || v === undefined || v === '' ? null : Number(v));
     });
     const detailByStudent = Object.create(null);
     detailRows.forEach(d => { detailByStudent[d.student_id] = d; });
@@ -142,7 +141,15 @@
       }
       const scorePayload = (active.subjects || []).map((subject, i) => {
         const row = pupil.s[i] || [];
-        return { student_id: studentId, term_id: termId, subject_id: subject.id, ca1: row[0], ca2: row[1], ca3: row[2], exam: row[3], ca1_max: 20, ca2_max: 20, ca3_max: 20, exam_max: 40, updated_by: userId };
+        return {
+          student_id: studentId, term_id: termId, subject_id: subject.id,
+          // Explicit NULL means "not entered"; numeric 0 remains a genuine score.
+          ca1: row[0] == null || row[0] === '' ? null : Number(row[0]),
+          ca2: row[1] == null || row[1] === '' ? null : Number(row[1]),
+          ca3: row[2] == null || row[2] === '' ? null : Number(row[2]),
+          exam: row[3] == null || row[3] === '' ? null : Number(row[3]),
+          ca1_max: 20, ca2_max: 20, ca3_max: 20, exam_max: 40, updated_by: userId
+        };
       });
       if (scorePayload.length) {
         const scores = await client.from('student_scores').upsert(scorePayload, { onConflict: 'student_id,term_id,subject_id' });
