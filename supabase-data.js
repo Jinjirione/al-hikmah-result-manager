@@ -201,10 +201,10 @@
   let publicationBusy = false;
   async function getPublicationStatus() {
     if (!active || active.key !== cur) throw new Error('Wait for the selected class to finish loading.');
-    // Existing schema stores one publication row per class section.
-    // The section already points to its academic term through class_sections.term_id.
+    // Existing database schema: one publication record per section.
+    // The academic term is already determined by class_sections.term_id.
     const result = await client.from('result_publications')
-      .select('section_id,published,published_at,published_by,updated_at')
+      .select('section_id,published,published_at,updated_at')
       .eq('section_id', active.section.id).maybeSingle();
     if (result.error) throw result.error;
     publicationStatus = result.data || { published: false };
@@ -233,19 +233,19 @@
     try {
       // Flush current scores before publication so parents never see an older saved version.
       await persistCurrent();
-      // Match the existing table: section_id is the publication key and
-      // published is the status column. Term is resolved through class_sections.
+      // Match the existing table: section_id + published (no term_id column).
       const existingPublication = await client.from('result_publications')
-        .select('section_id').eq('section_id', active.section.id).maybeSingle();
+        .select('section_id')
+        .eq('section_id', active.section.id)
+        .maybeSingle();
       if (existingPublication.error) throw existingPublication.error;
 
       const result = existingPublication.data
-        ? await client.from('result_publications').update({ published: publish })
+        ? await client.from('result_publications')
+            .update({ published: publish })
             .eq('section_id', active.section.id)
-        : await client.from('result_publications').insert({
-            section_id: active.section.id,
-            published: publish
-          });
+        : await client.from('result_publications')
+            .insert({ section_id: active.section.id, published: publish });
       if (result.error) throw result.error;
       await getPublicationStatus();
       if (msg) msg.textContent = publish ? 'Results published successfully.' : 'Results unpublished. Parents can no longer view them.';
