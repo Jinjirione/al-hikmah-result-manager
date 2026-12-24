@@ -464,7 +464,8 @@ footer{padding-block:18px 26px;color:var(--muted);font-size:.85rem;border-top:1p
 
   $$('.term').forEach(function(b){
     b.addEventListener('click',function(){
-      state.term=+b.getAttribute('data-term');
+      var selectedTerm=b.getAttribute('data-term');
+      state.term=({First:1,Second:2,Third:3}[selectedTerm]||Number(selectedTerm));
       $('#termName').textContent=TERMS[state.term];
       $('#formErr').hidden=true;
       show('result-form');
