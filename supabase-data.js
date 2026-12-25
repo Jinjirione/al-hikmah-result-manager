@@ -56,17 +56,30 @@
     const section = await getSection(className, arm, term.id);
     const [subRes, enrolRes] = await Promise.all([
       client.from('class_subjects').select('subject_id,sort_order,subjects(id,name)').eq('section_id', section.id).order('sort_order'),
-      client.from('student_enrolments').select('student_id,students!inner(id,admission_number,full_name,gender)').eq('section_id', section.id).eq('term_id', term.id)
+      client.from('student_enrolments').select('student_id,students!inner(id,admission_number,full_name,gender,photo_path)').eq('section_id', section.id).eq('term_id', term.id)
     ]);
     if (subRes.error) throw subRes.error;
     if (enrolRes.error) throw enrolRes.error;
     const subjects = (subRes.data || []).map(x => ({ id: x.subject_id, name: x.subjects && x.subjects.name, sort: x.sort_order })).filter(x => x.name);
+    // Preserve locally cached photos while refreshing the academic records from Supabase.
+    const localPhotoByStudent = Object.create(null);
+    const localPhotoByAdmission = Object.create(null);
+    const cachedPupils = DB[key] && Array.isArray(DB[key].p) ? DB[key].p : [];
+    cachedPupils.forEach(p => { if (p && p.img) { if (p.sid) localPhotoByStudent[p.sid] = p.img; if (p.id) localPhotoByAdmission[p.id] = p.img; } });
+    let hasLocalPhotosToSync = false;
     const pupils = (enrolRes.data || []).map(x => {
       const st = Array.isArray(x.students) ? x.students[0] : x.students;
       if (!st) return null;
       idByAdmission[st.admission_number] = st.id;
-      return { sid: st.id, n: st.full_name, id: st.admission_number, g: st.gender === 'Male' ? 'M' : st.gender === 'Female' ? 'F' : '', s: subjects.map(() => [null,null,null,null]), a: null };
+      const savedPhoto = localPhotoByStudent[st.id] || localPhotoByAdmission[st.admission_number] || '';
+      if (!st.photo_path && /^data:image\//i.test(savedPhoto)) hasLocalPhotosToSync = true;
+      return { sid: st.id, n: st.full_name, id: st.admission_number, g: st.gender === 'Male' ? 'M' : st.gender === 'Female' ? 'F' : '', img: savedPhoto, photo_path: st.photo_path || '', s: subjects.map(() => [null,null,null,null]), a: null }; 
     }).filter(Boolean);
+    await Promise.all(pupils.filter(p => p.photo_path).map(async p => {
+      const signed = await client.storage.from('pupil-photos').createSignedUrl(p.photo_path, 3600);
+      if (signed.error) throw signed.error;
+      p.img = signed.data.signedUrl;
+    }));
     const studentIds = pupils.map(p => p.sid);
     let scoreRows = [], detailRows = [];
     if (studentIds.length) {
@@ -101,6 +114,8 @@
     if (typeof getPublicationStatus === 'function') { try { await getPublicationStatus(); } catch (e) { publicationStatus = null; } }
     if (window.AHIA_IS_ADMIN) { try { await getPupilPublicationStatus(); } catch (e) { console.warn('[Al-Hikmah] Individual publication status:', e.message); } }
     if (key === cur && typeof render === 'function') render();
+    // Migrate any photos recovered from this device's local cache into cloud storage.
+    if (hasLocalPhotosToSync && window.AHIA_QUEUE_SAVE) window.AHIA_QUEUE_SAVE();
     SYNC = 'ok';
     updSync();
   }
@@ -129,6 +144,19 @@
       if (!alreadyEnrolled) {
         const enrol = await client.from('student_enrolments').insert({ student_id: studentId, section_id: sectionId, term_id: termId });
         if (enrol.error) throw enrol.error;
+      }
+      // Upload newly captured/local photos to Supabase Storage and save their permanent URL.
+      if (pupil.img && /^data:image\//i.test(pupil.img)) {
+        const photoBlob = await (await fetch(pupil.img)).blob();
+        const photoPath = studentId + '.jpg';
+        const photoUpload = await client.storage.from('pupil-photos').upload(photoPath, photoBlob, { contentType: 'image/jpeg', upsert: true });
+        if (photoUpload.error) throw photoUpload.error;
+        const photoSigned = await client.storage.from('pupil-photos').createSignedUrl(photoPath, 3600);
+        if (photoSigned.error) throw photoSigned.error;
+        const photoUpdate = await client.from('students').update({ photo_path: photoPath }).eq('id', studentId);
+        if (photoUpdate.error) throw photoUpdate.error;
+        pupil.photo_path = photoPath;
+        pupil.img = photoSigned.data.signedUrl;
       }
       const scorePayload = (active.subjects || []).map((subject, i) => {
         const row = pupil.s[i] || [];
