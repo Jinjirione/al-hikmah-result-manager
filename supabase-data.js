@@ -49,6 +49,7 @@
   }
 
   async function loadSection(key) {
+    window.AHIA_SELECTED_PUPILS = Object.create(null);
     const token = ++loadToken;
     const { className, arm, termNumber } = keyParts(key);
     const term = await getTerm(AY, termNumber);
@@ -98,6 +99,7 @@
     if (key === cur) render();
     active = { key, section, term, subjects };
     if (typeof getPublicationStatus === 'function') { try { await getPublicationStatus(); } catch (e) { publicationStatus = null; } }
+    if (window.AHIA_IS_ADMIN) { try { await getPupilPublicationStatus(); } catch (e) { console.warn('[Al-Hikmah] Individual publication status:', e.message); } }
     if (key === cur && typeof render === 'function') render();
     SYNC = 'ok';
     updSync();
@@ -199,6 +201,65 @@
   // Manual publication controls for the currently selected class and term.
   let publicationStatus = null;
   let publicationBusy = false;
+  let pupilPublicationBusy = false;
+  let pupilPublicationStatus = Object.create(null);
+  window.AHIA_PUPIL_PUBLICATION_STATUS = pupilPublicationStatus;
+  window.AHIA_SELECTED_PUPILS = window.AHIA_SELECTED_PUPILS || Object.create(null);
+
+  async function getPupilPublicationStatus() {
+    if (!active || active.key !== cur) throw new Error('Wait for the selected class to finish loading.');
+    if (!window.AHIA_IS_ADMIN) { pupilPublicationStatus = Object.create(null); window.AHIA_PUPIL_PUBLICATION_STATUS = pupilPublicationStatus; return pupilPublicationStatus; }
+    const result = await client.from('student_result_publications')
+      .select('student_id,published')
+      .eq('section_id', active.section.id)
+      .eq('term_id', active.term.id);
+    if (result.error) throw result.error;
+    pupilPublicationStatus = Object.create(null);
+    (result.data || []).forEach(row => { pupilPublicationStatus[row.student_id] = row.published; });
+    window.AHIA_PUPIL_PUBLICATION_STATUS = pupilPublicationStatus;
+    return pupilPublicationStatus;
+  }
+
+  window.AHIA_SELECT_PUPIL = function (index, checked) {
+    const pupil = S[index];
+    if (!pupil || !pupil.sid) return;
+    if (checked) window.AHIA_SELECTED_PUPILS[pupil.sid] = true;
+    else delete window.AHIA_SELECTED_PUPILS[pupil.sid];
+  };
+
+  window.AHIA_BULK_SET_PUPIL_PUBLICATION = async function (publish) {
+    const message = document.getElementById('ahiaPupilPubMessage');
+    if (pupilPublicationBusy) return;
+    if (!window.AHIA_IS_ADMIN) { if (message) message.textContent = 'Only an administrator can change pupil publication.'; return; }
+    const selected = Object.keys(window.AHIA_SELECTED_PUPILS).filter(id => window.AHIA_SELECTED_PUPILS[id]);
+    if (!selected.length) { if (message) message.textContent = 'Select at least one pupil first.'; return; }
+    const label = publish ? 'publish' : 'unpublish';
+    if (!confirm('Are you sure you want to ' + label + ' results for ' + selected.length + ' selected pupil(s)?')) return;
+    pupilPublicationBusy = true;
+    try {
+      await persistCurrent();
+      const userResult = await client.auth.getUser();
+      if (userResult.error || !userResult.data.user) throw new Error('Your login session has expired. Please sign in again.');
+      const now = new Date().toISOString();
+      const rows = selected.map(studentId => ({
+        student_id: studentId,
+        term_id: active.term.id,
+        section_id: active.section.id,
+        published: !!publish,
+        published_by: userResult.data.user.id,
+        published_at: now,
+        updated_at: now
+      }));
+      const result = await client.from('student_result_publications').upsert(rows, { onConflict: 'student_id,term_id' });
+      if (result.error) throw result.error;
+      await getPupilPublicationStatus();
+      selected.forEach(id => delete window.AHIA_SELECTED_PUPILS[id]);
+      if (message) message.textContent = 'Successfully ' + (publish ? 'published' : 'unpublished') + ' results for ' + selected.length + ' pupil(s).';
+      if (typeof render === 'function') render();
+    } catch (error) {
+      if (message) message.textContent = 'Pupil publication failed: ' + (error.message || 'Please try again.');
+    } finally { pupilPublicationBusy = false; }
+  };
   async function getPublicationStatus() {
     if (!active || active.key !== cur) throw new Error('Wait for the selected class to finish loading.');
     // Existing database schema: one publication record per section.
@@ -268,6 +329,7 @@
       const profile = await client.from('profiles').select('role').eq('id', sessionData.session.user.id).single();
       window.AHIA_IS_ADMIN = !profile.error && profile.data && profile.data.role === 'admin';
       try { await getPublicationStatus(); } catch (statusError) { console.warn('[Al-Hikmah] Publication status:', statusError.message); }
+      if (window.AHIA_IS_ADMIN) { try { await getPupilPublicationStatus(); } catch (statusError) { console.warn('[Al-Hikmah] Individual publication status:', statusError.message); } }
       if (typeof render === 'function') render();
     } catch (error) {
       SYNC = 'err'; updSync();
