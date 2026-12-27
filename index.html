@@ -286,8 +286,15 @@ footer{padding-block:18px 26px;color:var(--muted);font-size:.85rem;border-top:1p
     <section class="view" data-view="staff-login" hidden aria-labelledby="slTitle">
       <button class="back" type="button" data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back to home</button>
       <form class="card" id="loginForm" novalidate>
-        <h2 id="slTitle" tabindex="-1">Staff login</h2>
-        <p class="hint">Sign in to enter and update student scores.</p>
+        <h2 id="slTitle" tabindex="-1">Admin / Teacher Login</h2>
+        <p class="hint">Choose your staff role, then sign in with the account provided by the school.</p>
+        <div class="field">
+          <label for="loginRole">Login type</label>
+          <select class="select" id="loginRole" required>
+            <option value="admin">Admin Login</option>
+            <option value="teacher">Teacher Login</option>
+          </select>
+        </div>
         <div class="field">
           <label for="user">Email address</label>
           <input class="input" id="user" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
@@ -297,19 +304,19 @@ footer{padding-block:18px 26px;color:var(--muted);font-size:.85rem;border-top:1p
           <input class="input" id="pass" type="password" autocomplete="current-password">
         </div>
         <div class="notice err" id="loginErr" role="alert" hidden></div>
-        <button class="btn btn-primary" type="submit">Login</button>
-        <p class="hint">Use the email address and password provided by the school administrator.</p>
+        <button class="btn btn-primary" type="submit" id="loginSubmit">Admin Login</button>
+        <p class="hint">Your actual permissions come from your school account role. Selecting a login type does not give an account extra access.</p>
       </form>
     </section>
 
     <!-- STAFF PORTAL -->
     <section class="view" data-view="staff" hidden aria-labelledby="spTitle">
       <div class="head-row">
-        <h2 id="spTitle" tabindex="-1">Manage result</h2>
+        <h2 id="spTitle" tabindex="-1">Staff Portal</h2>
         <button class="btn btn-text" type="button" id="logout">Log out</button>
       </div>
       <div class="card">
-        <p>Enter 1st, 2nd and 3rd CA and exam scores, record attendance, manage subjects, save report cards as PDF and archive each term.</p>
+        <p id="staffWelcome">Sign in to continue to the Result Manager.</p>
         <a class="btn btn-primary" href="manager.html">Open Result Manager</a>
         <p class="hint">Results are saved securely by the school. Parents can view a report only after an administrator publishes that class and term. Each pupil's ID is shown under the name on the List tab.</p>
       </div>
@@ -584,9 +591,21 @@ var rows=subs.map(function(s,i){
       if(!session){authed=false;return}
       var pr=await supa.from('profiles').select('full_name,role').eq('id',session.user.id).single();
       if(pr.error || !pr.data || !['admin','teacher'].includes(pr.data.role)){await supa.auth.signOut();authed=false;appRole=null;return;}
-      authed=true;appRole=pr.data.role;
+      authed=true;appRole=pr.data.role;updateStaffPortal();
     }catch(e){authed=false;appRole=null}
   }
+  function updateStaffPortal(){
+    var title=$('#spTitle'),welcome=$('#staffWelcome'),menuLabel=$('#menuStaffLabel');
+    if(title)title.textContent=appRole==='admin'?'Admin Portal':'Teacher Portal';
+    if(welcome)welcome.textContent=appRole==='admin'
+      ?'Administrator access: manage pupils, teachers, classes, subjects, scores, report cards and result publication.'
+      :'Teacher access: work with the classes and records assigned to your teacher account. Administrator settings and publication controls are restricted.';
+    if(menuLabel)menuLabel.textContent=appRole==='admin'?'Admin Portal':'Teacher Portal';
+  }
+  var roleSelect=$('#loginRole'),loginSubmit=$('#loginSubmit');
+  roleSelect.addEventListener('change',function(){
+    loginSubmit.textContent=roleSelect.value==='admin'?'Admin Login':'Teacher Login';
+  });
   $('#loginForm').addEventListener('submit',async function(e){
     e.preventDefault();
     var err=$('#loginErr'),btn=$('#loginForm').querySelector('button[type="submit"]');err.hidden=true;
@@ -598,7 +617,9 @@ var rows=subs.map(function(s,i){
       var r=await supa.auth.signInWithPassword({email:email,password:password});if(r.error)throw r.error;
       var pr=await supa.from('profiles').select('full_name,role').eq('id',r.data.user.id).single();
       if(pr.error||!pr.data||!['admin','teacher'].includes(pr.data.role)){await supa.auth.signOut();throw new Error('This account is not assigned an Admin or Teacher role. Contact the school administrator.');}
-      authed=true;appRole=pr.data.role;$('#pass').value='';show('staff');
+      var requestedRole=roleSelect.value;
+      if(pr.data.role!==requestedRole){await supa.auth.signOut();throw new Error('This account is registered as '+(pr.data.role==='admin'?'Admin':'Teacher')+'. Please choose the matching login option.');}
+      authed=true;appRole=pr.data.role;updateStaffPortal();$('#pass').value='';show('staff');
     }catch(x){fail(err,x&&x.message?x.message:'Unable to sign in. Check your details and internet connection.')}
     finally{btn.disabled=false;btn.textContent='Login'}
   });
