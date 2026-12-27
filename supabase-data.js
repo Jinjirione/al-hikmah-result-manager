@@ -11,6 +11,54 @@
   const idByAdmission = Object.create(null);
   const termCache = Object.create(null);
   const sectionCache = Object.create(null);
+  let currentUserId = null;
+  let assignedSectionIds = new Set();
+  let teacherClassOptions = [];
+
+  async function loadAccess(userId, role) {
+    currentUserId = userId;
+    window.AHIA_IS_ADMIN = role === 'admin';
+    assignedSectionIds = new Set();
+    teacherClassOptions = [];
+    window.AHIA_TEACHER_CLASS_OPTIONS = null;
+    if (window.AHIA_IS_ADMIN) return;
+
+    const assigned = await client.from('class_teacher_assignments')
+      .select('section_id').eq('teacher_id', userId);
+    if (assigned.error) throw assigned.error;
+    const ids = [...new Set((assigned.data || []).map(x => x.section_id).filter(Boolean))];
+    if (!ids.length) throw new Error('No class has been assigned to your teacher account. Please contact the administrator.');
+    const sections = await client.from('class_sections')
+      .select('id,class_level_id,arm,term_id').in('id', ids);
+    if (sections.error) throw sections.error;
+    const levelIds = [...new Set((sections.data || []).map(x => x.class_level_id))];
+    const termIds = [...new Set((sections.data || []).map(x => x.term_id))];
+    const [levels, terms] = await Promise.all([
+      client.from('class_levels').select('id,name').in('id', levelIds),
+      client.from('academic_terms').select('id,term_number,session_id').in('id', termIds)
+    ]);
+    if (levels.error) throw levels.error;
+    if (terms.error) throw terms.error;
+    const sessionIds = [...new Set((terms.data || []).map(x => x.session_id))];
+    const sessions = await client.from('academic_sessions').select('id,name').in('id', sessionIds);
+    if (sessions.error) throw sessions.error;
+    const levelById = Object.fromEntries((levels.data || []).map(x => [x.id, x.name]));
+    const termById = Object.fromEntries((terms.data || []).map(x => [x.id, x]));
+    const sessionById = Object.fromEntries((sessions.data || []).map(x => [x.id, x.name]));
+    teacherClassOptions = (sections.data || []).map(section => {
+      const term = termById[section.term_id];
+      return { sectionId: section.id, className: levelById[section.class_level_id], arm: section.arm,
+        termNumber: term && term.term_number, academicYear: term && sessionById[term.session_id] };
+    }).filter(x => x.className && x.termNumber && x.academicYear);
+    assignedSectionIds = new Set(teacherClassOptions.map(x => x.sectionId));
+    window.AHIA_TEACHER_CLASS_OPTIONS = teacherClassOptions;
+    const matching = teacherClassOptions.find(x => x.academicYear === AY);
+    const chosen = matching || teacherClassOptions[0];
+    if (!chosen) throw new Error('Your class assignment could not be matched to an academic term. Ask the administrator to check the assignment.');
+    if (chosen.academicYear !== AY) AY = chosen.academicYear;
+    cur = chosen.className + '|' + chosen.arm + (Number(chosen.termNumber) > 1 ? '|' + chosen.termNumber : '');
+  }
+
 
   const notify = (message) => {
     if (typeof toast === 'function') toast(message);
@@ -54,6 +102,9 @@
     const { className, arm, termNumber } = keyParts(key);
     const term = await getTerm(AY, termNumber);
     const section = await getSection(className, arm, term.id);
+    if (!window.AHIA_IS_ADMIN && !assignedSectionIds.has(section.id)) {
+      throw new Error('Access denied. Your account is not assigned to ' + className + ' (' + arm + ').');
+    }
     const [subRes, enrolRes] = await Promise.all([
       client.from('class_subjects').select('subject_id,sort_order,subjects(id,name)').eq('section_id', section.id).order('sort_order'),
       client.from('student_enrolments').select('student_id,students!inner(id,admission_number,full_name,gender,photo_path)').eq('section_id', section.id).eq('term_id', term.id)
@@ -130,6 +181,7 @@
     const isAdmin = roleResult.data.role === 'admin';
     window.AHIA_IS_ADMIN = isAdmin;
     const sectionId = active.section.id, termId = active.term.id;
+    if (!isAdmin && !assignedSectionIds.has(sectionId)) throw new Error('You are not assigned to this class.');
     for (const pupil of S) {
       let studentId = pupil.sid || idByAdmission[pupil.id];
       const alreadyEnrolled = !!studentId;
@@ -353,9 +405,10 @@
       const { data: sessionData, error: sessionError } = await client.auth.getSession();
       if (sessionError) throw sessionError;
       if (!sessionData.session) throw new Error('Please sign in again.');
-      await loadSection(cur);
       const profile = await client.from('profiles').select('role').eq('id', sessionData.session.user.id).single();
-      window.AHIA_IS_ADMIN = !profile.error && profile.data && profile.data.role === 'admin';
+      if (profile.error || !profile.data || !['admin','teacher'].includes(profile.data.role)) throw new Error('Your account does not have a permitted staff role.');
+      await loadAccess(sessionData.session.user.id, profile.data.role);
+      await loadSection(cur);
       try { await getPublicationStatus(); } catch (statusError) { console.warn('[Al-Hikmah] Publication status:', statusError.message); }
       if (window.AHIA_IS_ADMIN) { try { await getPupilPublicationStatus(); } catch (statusError) { console.warn('[Al-Hikmah] Individual publication status:', statusError.message); } }
       if (typeof render === 'function') render();

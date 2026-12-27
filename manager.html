@@ -29,6 +29,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 4px;t
 .hm td:last-child{padding:5px 3px}
 .hm .list-actions{display:flex;justify-content:center;align-items:center;gap:4px;width:100%}
 .hm .list-actions .x{flex:1 1 0;min-width:0;margin:0!important;padding:6px 2px!important;font-size:11px;line-height:1.2;white-space:nowrap}
+.ahia-teacher #mn button[onclick*="go('details')"],.ahia-teacher #mn button[onclick*="go('subjects')"],.ahia-teacher #mn button[onclick*="go('settings')"],.ahia-teacher nav button[data-t="archive"],.ahia-teacher details.card,.ahia-teacher .list-actions,.ahia-teacher .hm td:nth-child(4) button,.ahia-teacher .hm td:nth-child(5) button{display:none!important}.ahia-teacher .hm td:last-child{display:none!important}.ahia-teacher .hm th:last-child{display:none!important}
 </style><style>html.ahia-auth-pending body{visibility:hidden}</style>
 <script>document.documentElement.classList.add("ahia-auth-pending");</script>
 </head><body>
@@ -82,7 +83,7 @@ const ord=n=>n+(["th","st","nd","rd"][(n%100>10&&n%100<14)?0:Math.min(n%10,4)%4]
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const $=document.getElementById("app");
 const cn=()=>cur.split("|"),trm=()=>+(cn()[2]||1),TT=["First Term","Second Term","Third Term"];
-const clsBar=()=>`<div class="g4" style="grid-template-columns:2.5fr 1fr 2.7fr;margin:0 0 10px"><select onchange="pick(0,this.value)">${CLS.map(c=>`<option ${c==cn()[0]?"selected":""}>${c}</option>`).join("")}</select><select onchange="pick(1,this.value)">${ARMS.map(c=>`<option ${c==cn()[1]?"selected":""}>${c}</option>`).join("")}</select><select onchange="pickT(this.value)">${TT.map((t,i)=>`<option value="${i+1}" ${i+1==trm()?"selected":""}>${t.toUpperCase()}</option>`).join("")}</select></div>`;
+const clsBar=()=>{const opts=window.AHIA_IS_ADMIN||!Array.isArray(window.AHIA_TEACHER_CLASS_OPTIONS)?null:window.AHIA_TEACHER_CLASS_OPTIONS;const rows=opts?opts.filter(x=>x.academicYear===AY):null;const classes=rows?[...new Set(rows.map(x=>x.className))]:CLS;const arms=rows?[...new Set(rows.filter(x=>x.className===cn()[0]).map(x=>x.arm))]:ARMS;const terms=rows?rows.filter(x=>x.className===cn()[0]&&x.arm===cn()[1]).map(x=>x.termNumber):[1,2,3];return `<div class="g4" style="grid-template-columns:2.5fr 1fr 2.7fr;margin:0 0 10px"><select onchange="pick(0,this.value)">${classes.map(c=>`<option ${c==cn()[0]?"selected":""}>${c}</option>`).join("")}</select><select onchange="pick(1,this.value)">${arms.map(c=>`<option ${c==cn()[1]?"selected":""}>${c}</option>`).join("")}</select><select onchange="pickT(this.value)">${TT.map((t,i)=>terms.includes(i+1)?`<option value="${i+1}" ${i+1==trm()?"selected":""}>${t.toUpperCase()}</option>`:"").join("")}</select></div>`};
 let ARCH=[],av=-1,ap=-1;try{ARCH=JSON.parse(localStorage.getItem("rm_pn_arch")||"[]")}catch(e){}
 const saveA=()=>{try{localStorage.setItem("rm_pn_arch",JSON.stringify(ARCH))}catch(e){}};
 const deep=o=>JSON.parse(JSON.stringify(o));
@@ -214,7 +215,7 @@ async function dlApp(){const m=document.getElementById("msgo");try{const d=await
 const offCard=()=>`<div class="card"><b>Offline app</b><div class="mu" style="margin:4px 0 8px">Download the whole app as one HTML file. Open it in any browser with no internet: scores, reports, PDF export, Excel import and backups all work. Data stays in the browser you open it in, so use Download backup to move scores between devices.</div><button class="btn" style="margin-top:0" onclick="dlApp()">Download offline app (.html)</button><div class="mu" id="msgo" style="margin-top:6px"></div></div>`;
 function clearAllP(b){if(!two(b))return;lbSave(true);let n=0;Object.keys(DB).forEach(k=>{n+=DB[k].p.length;DB[k].p.length=0});sel=0;save();render();toast(n+" pupils removed from all classes")}
 function pickT(v){const c=cn();use(c[0]+"|"+c[1]+(v>1?"|"+v:""));render()}
-function pick(k,v){const c=cn();c[k]=v;use(c.join("|"));render()}
+function pick(k,v){const c=cn();c[k]=v;const opts=window.AHIA_IS_ADMIN||!Array.isArray(window.AHIA_TEACHER_CLASS_OPTIONS)?null:window.AHIA_TEACHER_CLASS_OPTIONS.filter(x=>x.academicYear===AY&&x.className===c[0]&&(k===0||x.arm===c[1]));if(opts&&opts.length){if(!opts.some(x=>x.arm===c[1]))c[1]=opts[0].arm;const selected=opts.find(x=>x.arm===c[1]);if(selected)c[2]=selected.termNumber>1?String(selected.termNumber):"";}use(c.join("|"));render()}
 const sortS=a=>{const nm=a===S&&S[sel]?S[sel].n:null;a.sort((x,y)=>x.n.localeCompare(y.n,undefined,{sensitivity:"base"}));if(nm!==null){const i=S.findIndex(p=>p.n===nm);sel=i<0?0:i}};
 let phI=-1;
 function pickPhoto(i,cam){phI=i;const f=document.getElementById(cam?"phc":"phf");f.value="";f.click()}
@@ -257,10 +258,10 @@ function delAll(b){if(!two(b))return;mp=1;S.length=0;sel=0;save();render()}
 function delS(i,b){if(!two(b))return;mg=1;SUB.splice(i,1);S.forEach(p=>p.s.splice(i,1));CFG.om=SUB.length*100;sub=0;save();render()}
 function resetC(){DB[cur]=cur==SK?{p:JSON.parse(JSON.stringify(SEED)),subs:[...DSUB],cfg:{om:900,days:110}}:blank();use(cur);save();render()}
 const TITLES={home:"Home",list:"List",scores:"Scores",report:"Report",archive:"Archive"};
-function render(){ensureIds();document.getElementById("hl").textContent=cn()[0]+" ("+cn()[1]+") · "+TT[trm()-1]+" "+AY+" SESSION · "+S.length+" pupils"+(SYNC=="ok"?" · ☁ online":"");document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.t==tab));
+function render(){ensureIds();document.body.classList.toggle("ahia-teacher",!window.AHIA_IS_ADMIN);document.getElementById("hl").textContent=cn()[0]+" ("+cn()[1]+") · "+TT[trm()-1]+" "+AY+" SESSION · "+S.length+" pupils"+(SYNC=="ok"?" · ☁ online":"");document.querySelectorAll("nav button").forEach(b=>{b.classList.toggle("on",b.dataset.t==tab);if(b.dataset.t==="archive")b.hidden=!window.AHIA_IS_ADMIN;});
  $.innerHTML=(TITLES[tab]?ttl(TITLES[tab]):"")+(tab=="home"?home():tab=="details"?pageD():tab=="subjects"?pageS():tab=="settings"?pageSet():tab=="list"?listTab():tab=="scores"?scores():tab=="archive"?archive():report());fit();}
 function home(){
- return `${clsBar()}${acard()}${window.AHIA_PUBLICATION_CARD?window.AHIA_PUBLICATION_CARD():""}<div class="card mu"><b style="color:var(--tx)">Manual publication</b><br>Saved scores are not visible to parents until an administrator publishes this class and term. Parents need the pupil\u2019s ID (like AIA/CON/26/001), shown under each name on the List tab.</div>
+ return `${window.AHIA_IS_ADMIN?`<div class="card"><b>Teacher Management</b><div class="mu" style="margin:5px 0">Register staff accounts and assign teachers to their classes.</div><a class="btn" style="display:block;text-align:center;text-decoration:none" href="teacher-management.html">Open Teacher Management</a></div>`:""}${clsBar()}${window.AHIA_IS_ADMIN?acard():""}${window.AHIA_PUBLICATION_CARD?window.AHIA_PUBLICATION_CARD():""}<div class="card mu"><b style="color:var(--tx)">Manual publication</b><br>Saved scores are not visible to parents until an administrator publishes this class and term. Parents need the pupil\u2019s ID (like AIA/CON/26/001), shown under each name on the List tab.</div>
  
  <button class="btn" onclick="pdfAll(0)">Export all report cards (PDF)</button><button class="btn alt" onclick="pdfAll(1)">Share all with teachers (PDF)</button><div class="mu" id="msg" style="text-align:center;margin:8px 0"></div>`}
 function listTab(){
@@ -272,7 +273,7 @@ function listTab(){
  <div class="mu" style="margin:12px 0 4px">Import pupils (Excel .xlsx, CSV or pasted names)</div>
  <label for="imf" class="btn alt" style="display:block;text-align:center;cursor:pointer;margin-top:0">📁 Choose file</label><input type="file" id="imf" accept=".xlsx,.csv,.txt,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onchange="impFile(this)" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
  <textarea id="imt" rows="3" placeholder="Or paste names here, one per line" style="margin-top:6px;width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px"></textarea>
- <button class="btn" onclick="impText()">Import pasted names</button><div class="mu" id="msgi" style="margin-top:4px"></div>${trBlock()}</details>`+(list.length?`<div class="sc hm"><table><colgroup><col style="width:8%"><col style="width:8%"><col style="width:27%"><col style="width:8%"><col style="width:10%"><col style="width:17%"><col style="width:22%"></colgroup><thead><tr><th>Select</th><th>Pos</th><th>Name</th><th>Sex</th><th>Photo</th><th>Publication</th><th>Actions</th></tr></thead><tbody>`+list.map(({p,i})=>`<tr onclick="pupilMenu(${i})"><td>${window.AHIA_IS_ADMIN&&p.sid?`<input type="checkbox" aria-label="Select ${esc(p.n)}" ${window.AHIA_SELECTED_PUPILS&&window.AHIA_SELECTED_PUPILS[p.sid]?'checked':''} onclick="event.stopPropagation();AHIA_SELECT_PUPIL(${i},this.checked)" style="width:18px;height:18px">`:''}</td><td>${ord(pos(p))}</td><td class="nm">${esc(p.n)}<div class="mu" style="font-size:11px">${esc(p.id||"")}</div></td><td><button class="x" style="margin:0;padding:3px 0;min-width:30px" onclick="event.stopPropagation();setG(${i})">${p.g||"–"}</button></td><td><button class="x" style="margin:0;padding:0;border:0;width:34px;height:34px;border-radius:50%;overflow:hidden;background:var(--bg);font-size:16px" onclick="event.stopPropagation();photoMenu(${i})">${p.img?`<img src="${p.img}" alt="" style="width:34px;height:34px;object-fit:cover;display:block">`:"📷"}</button></td><td>${window.AHIA_IS_ADMIN&&p.sid?(Object.prototype.hasOwnProperty.call(window.AHIA_PUPIL_PUBLICATION_STATUS||{},p.sid)?(window.AHIA_PUPIL_PUBLICATION_STATUS[p.sid]?'Published':'Unpublished'):'Follows class'):''}</td><td><div class="list-actions"><button class="x ok" onclick="event.stopPropagation();editPupil(${i})">Edit</button><button class="x" onclick="event.stopPropagation();delP(${i},this)">Remove</button></div></td></tr>`).join("")+`</tbody></table></div>`:`<div class="card mu" style="text-align:center">No pupils found.</div>`)}
+ <button class="btn" onclick="impText()">Import pasted names</button><div class="mu" id="msgi" style="margin-top:4px"></div>${trBlock()}</details>`+(list.length?`<div class="sc hm"><table><colgroup><col style="width:8%"><col style="width:8%"><col style="width:27%"><col style="width:8%"><col style="width:10%"><col style="width:17%"><col style="width:22%"></colgroup><thead><tr><th>Select</th><th>Pos</th><th>Name</th><th>Sex</th><th>Photo</th><th>Publication</th><th>Actions</th></tr></thead><tbody>`+list.map(({p,i})=>`<tr ${window.AHIA_IS_ADMIN?`onclick="pupilMenu(${i})"`:""}><td>${window.AHIA_IS_ADMIN&&p.sid?`<input type="checkbox" aria-label="Select ${esc(p.n)}" ${window.AHIA_SELECTED_PUPILS&&window.AHIA_SELECTED_PUPILS[p.sid]?'checked':''} onclick="event.stopPropagation();AHIA_SELECT_PUPIL(${i},this.checked)" style="width:18px;height:18px">`:''}</td><td>${ord(pos(p))}</td><td class="nm">${esc(p.n)}<div class="mu" style="font-size:11px">${esc(p.id||"")}</div></td><td><button class="x" style="margin:0;padding:3px 0;min-width:30px" onclick="event.stopPropagation();setG(${i})">${p.g||"–"}</button></td><td><button class="x" style="margin:0;padding:0;border:0;width:34px;height:34px;border-radius:50%;overflow:hidden;background:var(--bg);font-size:16px" onclick="event.stopPropagation();photoMenu(${i})">${p.img?`<img src="${p.img}" alt="" style="width:34px;height:34px;object-fit:cover;display:block">`:"📷"}</button></td><td>${window.AHIA_IS_ADMIN&&p.sid?(Object.prototype.hasOwnProperty.call(window.AHIA_PUPIL_PUBLICATION_STATUS||{},p.sid)?(window.AHIA_PUPIL_PUBLICATION_STATUS[p.sid]?'Published':'Unpublished'):'Follows class'):''}</td><td><div class="list-actions"><button class="x ok" onclick="event.stopPropagation();editPupil(${i})">Edit</button><button class="x" onclick="event.stopPropagation();delP(${i},this)">Remove</button></div></td></tr>`).join("")+`</tbody></table></div>`:`<div class="card mu" style="text-align:center">No pupils found.</div>`)}
 function closePupilMenu(){const e=document.getElementById("pupilMenu");if(e)e.remove()}
 function pupilMenu(i){
  const p=S[i];if(!p)return;closePupilMenu();
@@ -389,34 +390,9 @@ async function mkPdf(list){const {PDFDocument,StandardFonts,rgb}=PDFLib,pdf=awai
   const wd=(f,s,x)=>f.widthOfTextAtSize(x,s);
   const cell=(x,y,w,h,v,o={})=>{pg.drawRectangle({x,y:Y(y+h),width:w,height:h,borderColor:o.g?G:K,borderWidth:.7});if(v===""||v==null)return;v=ok(v);const f=o.b?B:F;let s=o.s||10;while(s>5&&wd(f,s,v)>w-6)s-=.5;const xx=o.c?x+(w-wd(f,s,v))/2:x+3;pg.drawText(v,{x:xx,y:Y(y+h/2)-s*.35,size:s,font:f,color:o.g?G:K})};
   let y=28;const PB=92,LW=W-PB-8,bh=LW*ban.height/ban.width;pg.drawImage(ban,{x:L,y:Y(y+bh),width:LW,height:bh});
-  const bx=L+W-PB,s0=Math.min(PB-2,bh-2);
-  let ph=null;if(p.img){try{
-    let photoBytes,photoMime="";
-    if(/^data:image\/(png|jpe?g);base64,/i.test(p.img)){
-      photoMime=p.img.slice(5,p.img.indexOf(";")).toLowerCase();
-      photoBytes=Uint8Array.from(atob(p.img.split(",")[1]),c=>c.charCodeAt(0));
-    }else if(/^https?:\/\//i.test(p.img)){
-      const photoResponse=await fetch(p.img);
-      if(!photoResponse.ok)throw new Error("Could not load pupil photo");
-      photoMime=(photoResponse.headers.get("content-type")||"image/jpeg").split(";")[0].toLowerCase();
-      photoBytes=new Uint8Array(await photoResponse.arrayBuffer());
-    }
-    if(photoBytes){
-      const bitmap=await createImageBitmap(new Blob([photoBytes],{type:photoMime}));
-      const side=Math.min(bitmap.width,bitmap.height),canvas=document.createElement("canvas");
-      canvas.width=256;canvas.height=256;
-      const ctx=canvas.getContext("2d");
-      ctx.clearRect(0,0,256,256);ctx.save();ctx.beginPath();ctx.arc(128,128,128,0,Math.PI*2);ctx.clip();
-      ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,256,256);
-      ctx.restore();if(bitmap.close)bitmap.close();
-      const circularBlob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
-      if(!circularBlob)throw new Error("Could not create circular pupil photo");
-      ph=await pdf.embedPng(new Uint8Array(await circularBlob.arrayBuffer()));
-    }
-  }catch(e){console.warn("Pupil photo could not be embedded in PDF:",e)}}
-  if(ph){pg.drawImage(ph,{x:bx+(PB-s0)/2,y:Y(y+bh/2+s0/2),width:s0,height:s0})}
-  else{["PASSPORT","PHOTO"].forEach((tx,ti)=>pg.drawText(tx,{x:bx+(PB-wd(B,8,tx))/2,y:Y(y+bh/2+ti*11-1),size:8,font:B,color:G}))}
-  pg.drawCircle({x:bx+PB/2,y:Y(y+bh/2),size:s0/2,color:rgb(1,1,1),opacity:0,borderColor:K,borderWidth:.7,borderOpacity:1});
+  const bx=L+W-PB;pg.drawRectangle({x:bx,y:Y(y+bh),width:PB,height:bh,borderColor:K,borderWidth:.7});
+  let ph=null;if(p.img){try{if(/^data:image\/png;base64,/i.test(p.img)){ph=await pdf.embedPng(Uint8Array.from(atob(p.img.split(",")[1]),c=>c.charCodeAt(0)))}else if(/^data:image\/jpe?g;base64,/i.test(p.img)){ph=await pdf.embedJpg(Uint8Array.from(atob(p.img.split(",")[1]),c=>c.charCodeAt(0)))}else if(/^https?:\/\//i.test(p.img)){const photoResponse=await fetch(p.img);if(!photoResponse.ok)throw new Error("Could not load pupil photo");const photoBytes=new Uint8Array(await photoResponse.arrayBuffer());const photoType=(photoResponse.headers.get("content-type")||"").toLowerCase();ph=photoType.includes("png")?await pdf.embedPng(photoBytes):await pdf.embedJpg(photoBytes)}}catch(e){console.warn("Pupil photo could not be embedded in PDF:",e)}}
+  if(ph){const s0=Math.min(PB-2,bh-2);pg.drawImage(ph,{x:bx+(PB-s0)/2,y:Y(y+bh/2+s0/2),width:s0,height:s0})}else{["PASSPORT","PHOTO"].forEach((tx,ti)=>pg.drawText(tx,{x:bx+(PB-wd(B,8,tx))/2,y:Y(y+bh/2+ti*11-1),size:8,font:B,color:G}))}
   y+=bh+10;const ad="MM 36 Makarfi Road Kawo Kaduna & LL 18 Beaver Crescent Kawo Kaduna  |  070 3233 0090, 081 5509 9616, 080 2888 4449";pg.drawText(ad,{x:L+(W-wd(B,7.2,ad))/2,y:Y(y),size:7.2,font:B,color:K});y+=6;
   pg.drawLine({start:{x:L,y:Y(y)},end:{x:L+W,y:Y(y)},thickness:.7,color:K,dashArray:[1.5,2]});y+=6;
   const t1="TERMINAL REPORT SHEET";pg.drawText(t1,{x:L+(W-wd(B,14,t1))/2,y:Y(y+20),size:14,font:B,color:K});y+=34;
