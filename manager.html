@@ -389,9 +389,34 @@ async function mkPdf(list){const {PDFDocument,StandardFonts,rgb}=PDFLib,pdf=awai
   const wd=(f,s,x)=>f.widthOfTextAtSize(x,s);
   const cell=(x,y,w,h,v,o={})=>{pg.drawRectangle({x,y:Y(y+h),width:w,height:h,borderColor:o.g?G:K,borderWidth:.7});if(v===""||v==null)return;v=ok(v);const f=o.b?B:F;let s=o.s||10;while(s>5&&wd(f,s,v)>w-6)s-=.5;const xx=o.c?x+(w-wd(f,s,v))/2:x+3;pg.drawText(v,{x:xx,y:Y(y+h/2)-s*.35,size:s,font:f,color:o.g?G:K})};
   let y=28;const PB=92,LW=W-PB-8,bh=LW*ban.height/ban.width;pg.drawImage(ban,{x:L,y:Y(y+bh),width:LW,height:bh});
-  const bx=L+W-PB;pg.drawRectangle({x:bx,y:Y(y+bh),width:PB,height:bh,borderColor:K,borderWidth:.7});
-  let ph=null;if(p.img){try{if(/^data:image\/png;base64,/i.test(p.img)){ph=await pdf.embedPng(Uint8Array.from(atob(p.img.split(",")[1]),c=>c.charCodeAt(0)))}else if(/^data:image\/jpe?g;base64,/i.test(p.img)){ph=await pdf.embedJpg(Uint8Array.from(atob(p.img.split(",")[1]),c=>c.charCodeAt(0)))}else if(/^https?:\/\//i.test(p.img)){const photoResponse=await fetch(p.img);if(!photoResponse.ok)throw new Error("Could not load pupil photo");const photoBytes=new Uint8Array(await photoResponse.arrayBuffer());const photoType=(photoResponse.headers.get("content-type")||"").toLowerCase();ph=photoType.includes("png")?await pdf.embedPng(photoBytes):await pdf.embedJpg(photoBytes)}}catch(e){console.warn("Pupil photo could not be embedded in PDF:",e)}}
-  if(ph){const s0=Math.min(PB-2,bh-2);pg.drawImage(ph,{x:bx+(PB-s0)/2,y:Y(y+bh/2+s0/2),width:s0,height:s0})}else{["PASSPORT","PHOTO"].forEach((tx,ti)=>pg.drawText(tx,{x:bx+(PB-wd(B,8,tx))/2,y:Y(y+bh/2+ti*11-1),size:8,font:B,color:G}))}
+  const bx=L+W-PB,s0=Math.min(PB-2,bh-2);
+  let ph=null;if(p.img){try{
+    let photoBytes,photoMime="";
+    if(/^data:image\/(png|jpe?g);base64,/i.test(p.img)){
+      photoMime=p.img.slice(5,p.img.indexOf(";")).toLowerCase();
+      photoBytes=Uint8Array.from(atob(p.img.split(",")[1]),c=>c.charCodeAt(0));
+    }else if(/^https?:\/\//i.test(p.img)){
+      const photoResponse=await fetch(p.img);
+      if(!photoResponse.ok)throw new Error("Could not load pupil photo");
+      photoMime=(photoResponse.headers.get("content-type")||"image/jpeg").split(";")[0].toLowerCase();
+      photoBytes=new Uint8Array(await photoResponse.arrayBuffer());
+    }
+    if(photoBytes){
+      const bitmap=await createImageBitmap(new Blob([photoBytes],{type:photoMime}));
+      const side=Math.min(bitmap.width,bitmap.height),canvas=document.createElement("canvas");
+      canvas.width=256;canvas.height=256;
+      const ctx=canvas.getContext("2d");
+      ctx.clearRect(0,0,256,256);ctx.save();ctx.beginPath();ctx.arc(128,128,128,0,Math.PI*2);ctx.clip();
+      ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,256,256);
+      ctx.restore();if(bitmap.close)bitmap.close();
+      const circularBlob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+      if(!circularBlob)throw new Error("Could not create circular pupil photo");
+      ph=await pdf.embedPng(new Uint8Array(await circularBlob.arrayBuffer()));
+    }
+  }catch(e){console.warn("Pupil photo could not be embedded in PDF:",e)}}
+  if(ph){pg.drawImage(ph,{x:bx+(PB-s0)/2,y:Y(y+bh/2+s0/2),width:s0,height:s0})}
+  else{["PASSPORT","PHOTO"].forEach((tx,ti)=>pg.drawText(tx,{x:bx+(PB-wd(B,8,tx))/2,y:Y(y+bh/2+ti*11-1),size:8,font:B,color:G}))}
+  pg.drawCircle({x:bx+PB/2,y:Y(y+bh/2),size:s0/2,color:rgb(1,1,1),opacity:0,borderColor:K,borderWidth:.7,borderOpacity:1});
   y+=bh+10;const ad="MM 36 Makarfi Road Kawo Kaduna & LL 18 Beaver Crescent Kawo Kaduna  |  070 3233 0090, 081 5509 9616, 080 2888 4449";pg.drawText(ad,{x:L+(W-wd(B,7.2,ad))/2,y:Y(y),size:7.2,font:B,color:K});y+=6;
   pg.drawLine({start:{x:L,y:Y(y)},end:{x:L+W,y:Y(y)},thickness:.7,color:K,dashArray:[1.5,2]});y+=6;
   const t1="TERMINAL REPORT SHEET";pg.drawText(t1,{x:L+(W-wd(B,14,t1))/2,y:Y(y+20),size:14,font:B,color:K});y+=34;
