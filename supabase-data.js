@@ -107,7 +107,7 @@
     }
     const [subRes, enrolRes] = await Promise.all([
       client.from('class_subjects').select('subject_id,sort_order,subjects(id,name)').eq('section_id', section.id).order('sort_order'),
-      client.from('student_enrolments').select('student_id,students!inner(id,admission_number,full_name,gender,photo_path)').eq('section_id', section.id).eq('term_id', term.id)
+      client.from('student_enrolments').select('student_id,students!inner(id,admission_number,full_name,gender,photo_path,date_of_birth)').eq('section_id', section.id).eq('term_id', term.id)
     ]);
     if (subRes.error) throw subRes.error;
     if (enrolRes.error) throw enrolRes.error;
@@ -124,7 +124,7 @@
       idByAdmission[st.admission_number] = st.id;
       const savedPhoto = localPhotoByStudent[st.id] || localPhotoByAdmission[st.admission_number] || '';
       if (!st.photo_path && /^data:image\//i.test(savedPhoto)) hasLocalPhotosToSync = true;
-      return { sid: st.id, n: st.full_name, id: st.admission_number, g: st.gender === 'Male' ? 'M' : st.gender === 'Female' ? 'F' : '', img: savedPhoto, photo_path: st.photo_path || '', s: subjects.map(() => [null,null,null,null]), a: null }; 
+      return { sid: st.id, n: st.full_name, id: st.admission_number, g: st.gender === 'Male' ? 'M' : st.gender === 'Female' ? 'F' : '', img: savedPhoto, photo_path: st.photo_path || '', dob: st.date_of_birth || '', s: subjects.map(() => [null,null,null,null]), a: null }; 
     }).filter(Boolean);
     await Promise.all(pupils.filter(p => p.photo_path).map(async p => {
       const signed = await client.storage.from('pupil-photos').createSignedUrl(p.photo_path, 3600);
@@ -186,8 +186,12 @@
       let studentId = pupil.sid || idByAdmission[pupil.id];
       const alreadyEnrolled = !!studentId;
       if (!studentId) {
-        if (!isAdmin) throw new Error('Only the school administrator can add new pupil records. Ask the administrator to add this pupil first.');
-        const created = await client.from('students').insert({ admission_number: pupil.id, full_name: pupil.n, gender: pupil.g === 'M' ? 'Male' : pupil.g === 'F' ? 'Female' : null, section_id: sectionId, active: true }).select('id').single();
+        if (!isAdmin && !assignedSectionIds.has(sectionId)) throw new Error('You can only add pupils to a class assigned to you.');
+        const created = await client.from('students').insert({
+          admission_number: pupil.id, full_name: pupil.n,
+          gender: pupil.g === 'M' ? 'Male' : pupil.g === 'F' ? 'Female' : null,
+          date_of_birth: pupil.dob || null, section_id: sectionId, active: true
+        }).select('id').single();
         if (created.error) throw created.error;
         studentId = created.data.id;
         pupil.sid = studentId;
@@ -196,6 +200,13 @@
       if (!alreadyEnrolled) {
         const enrol = await client.from('student_enrolments').insert({ student_id: studentId, section_id: sectionId, term_id: termId });
         if (enrol.error) throw enrol.error;
+      } else {
+        const profileUpdate = await client.from('students').update({
+          admission_number: pupil.id, full_name: pupil.n,
+          gender: pupil.g === 'M' ? 'Male' : pupil.g === 'F' ? 'Female' : null,
+          date_of_birth: pupil.dob || null
+        }).eq('id', studentId);
+        if (profileUpdate.error) throw profileUpdate.error;
       }
       // Upload newly captured/local photos to Supabase Storage and save their permanent URL.
       if (pupil.img && /^data:image\//i.test(pupil.img)) {
@@ -209,6 +220,10 @@
         if (photoUpdate.error) throw photoUpdate.error;
         pupil.photo_path = photoPath;
         pupil.img = photoSigned.data.signedUrl;
+      } else if (pupil.photo_path && !pupil.img) {
+        const clearPhoto = await client.from('students').update({ photo_path: null }).eq('id', studentId);
+        if (clearPhoto.error) throw clearPhoto.error;
+        pupil.photo_path = '';
       }
       const scorePayload = (active.subjects || []).map((subject, i) => {
         const row = pupil.s[i] || [];
@@ -251,6 +266,16 @@
     lastSync = Date.now();
     updSync();
   }
+
+  window.AHIA_REMOVE_PUPIL_FROM_CLASS = async function (pupil) {
+    if (!pupil || !pupil.sid || !active || active.key !== cur) throw new Error('Pupil or selected class is not ready.');
+    if (window.AHIA_IS_ADMIN) throw new Error('Use the administrator removal workflow for this action.');
+    if (!assignedSectionIds.has(active.section.id)) throw new Error('You are not assigned to this class.');
+    const result = await client.from('student_enrolments').delete()
+      .eq('student_id', pupil.sid).eq('section_id', active.section.id).eq('term_id', active.term.id);
+    if (result.error) throw result.error;
+    return true;
+  };
 
   window.AHIA_QUEUE_SAVE = function () {
     clearTimeout(saveTimer);

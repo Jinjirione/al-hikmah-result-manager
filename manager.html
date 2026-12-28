@@ -29,7 +29,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 4px;t
 .hm td:last-child{padding:5px 3px}
 .hm .list-actions{display:flex;justify-content:center;align-items:center;gap:4px;width:100%}
 .hm .list-actions .x{flex:1 1 0;min-width:0;margin:0!important;padding:6px 2px!important;font-size:11px;line-height:1.2;white-space:nowrap}
-.ahia-teacher #mn button[onclick*="go('details')"],.ahia-teacher #mn button[onclick*="go('subjects')"],.ahia-teacher #mn button[onclick*="go('settings')"],.ahia-teacher nav button[data-t="archive"],.ahia-teacher details.card,.ahia-teacher .list-actions,.ahia-teacher .hm td:nth-child(4) button,.ahia-teacher .hm td:nth-child(5) button{display:none!important}.ahia-teacher .hm td:last-child{display:none!important}.ahia-teacher .hm th:last-child{display:none!important}
+.ahia-teacher #mn button[onclick*="go('details')"],.ahia-teacher #mn button[onclick*="go('subjects')"],.ahia-teacher #mn button[onclick*="go('settings')"],.ahia-teacher nav button[data-t="archive"]{display:none!important}.ahia-teacher .hm th:nth-child(6),.ahia-teacher .hm td:nth-child(6){display:none!important}
 </style><style>html.ahia-auth-pending body{visibility:hidden}</style>
 <script>document.documentElement.classList.add("ahia-auth-pending");</script>
 </head><body>
@@ -240,7 +240,21 @@ function setG(i){const p=S[i];p.g=p.g=="M"?"F":p.g=="F"?"":"M";save();render()}
 function addP(){const n=document.getElementById("np").value.trim().toUpperCase();if(!n)return;mp=1;S.push({n,g:(document.getElementById("ng")||{}).value||"",s:SUB.map(()=>[null,null,null,null]),a:CFG.days});sortS(S);save();render()}
 function addS(){const n=document.getElementById("ns").value.trim();if(!n)return;mg=1;SUB.push(n);S.forEach(p=>p.s.push([null,null,null,null]));CFG.om=SUB.length*100;save();render()}
 function two(b){if(b.dataset.c)return 1;b.dataset.c=1;b.textContent="Sure?"}
-function delP(i,b){if(!two(b))return;S.splice(i,1);sel=0;save();render()}
+async function delP(i,b){
+ const pupil=S[i];if(!pupil)return;
+ if(!two(b))return;
+ if(!window.AHIA_IS_ADMIN){
+   if(!pupil.sid){toast("This pupil has not been saved to the database yet.");return}
+   if(!confirm("Remove "+pupil.n+" from this class? Their student profile and previous results will be preserved."))return;
+   try{
+     if(!window.AHIA_REMOVE_PUPIL_FROM_CLASS)throw new Error("Student removal service is unavailable. Refresh and try again.");
+     await window.AHIA_REMOVE_PUPIL_FROM_CLASS(pupil);
+     S.splice(i,1);sel=0;save();render();toast("Pupil removed from this class. Profile and previous results preserved ✓");
+   }catch(error){toast("Could not remove pupil: "+(error.message||"Please try again."))}
+   return;
+ }
+ S.splice(i,1);sel=0;save();render()
+}
 function zeroAll(b){if(!two(b))return;S.forEach(p=>{p.s=p.s.map(()=>[0,0,0,0])});save();render()}
 const sayI=t=>{const m=document.getElementById("msgi");if(m)m.textContent=t};
 function addNames(arr){const ex=new Set(S.map(p=>p.n.toUpperCase()));let n=0,d=0;for(let v of arr){let g="";if(v&&typeof v=="object"){g=v.g||"";v=v.n}v=String(v??"").replace(/\s+/g," ").trim().toUpperCase();if(!v)continue;if(ex.has(v)){d++;continue}ex.add(v);S.push({n:v,g,s:SUB.map(()=>[null,null,null,null]),a:CFG.days});n++}mp=1;sortS(S);save();render();sayI(n+(n==1?" pupil":" pupils")+" added"+(d?", "+d+" skipped (already in this class)":"")+".")}
@@ -254,7 +268,7 @@ function impFile(el){const f=el.files[0];if(!f)return;const x=f.name.split(".").
  if(x=="xls"){sayI("Old .xls files are not supported. Save the sheet as .xlsx or CSV and try again.");return}
  if(x=="xlsx"){r.onload=async()=>{try{addNames(dropH((await xlsxRows(r.result)).map(c=>rowObj(c||[]))))}catch(e){sayI("Could not read that Excel file. Save it as .xlsx or CSV.")}};r.readAsArrayBuffer(f)}
  else{r.onload=()=>addNames(dropH(parseL(String(r.result),x=="csv")));r.readAsText(f)}}
-function delAll(b){if(!two(b))return;mp=1;S.length=0;sel=0;save();render()}
+function delAll(b){if(!window.AHIA_IS_ADMIN){toast("Only the administrator can remove all pupils.");return}if(!two(b))return;mp=1;S.length=0;sel=0;save();render()}
 function delS(i,b){if(!two(b))return;mg=1;SUB.splice(i,1);S.forEach(p=>p.s.splice(i,1));CFG.om=SUB.length*100;sub=0;save();render()}
 function resetC(){DB[cur]=cur==SK?{p:JSON.parse(JSON.stringify(SEED)),subs:[...DSUB],cfg:{om:900,days:110}}:blank();use(cur);save();render()}
 const TITLES={home:"Home",list:"List",scores:"Scores",report:"Report",archive:"Archive"};
@@ -269,7 +283,7 @@ function listTab(){
  return `${clsBar()}<input type="search" style="display:block;width:100%;height:44px;margin:0 0 10px;font-size:16px" placeholder="🔍 Search pupil name or admission number…" value="${esc(q)}" oninput="q=this.value;render();var e=document.querySelector('input[type=search]');e.focus();e.setSelectionRange(e.value.length,e.value.length)">
  ${window.AHIA_IS_ADMIN?`<div class="card"><b>Individual pupil publication</b><div class="mu" style="margin:5px 0 8px">Select one or more pupils below, then choose an action. Individual settings override the class publication status.</div><div style="display:flex;gap:7px;flex-wrap:wrap"><button class="btn" style="flex:1;min-width:120px" onclick="AHIA_BULK_SET_PUPIL_PUBLICATION(true)">Publish selected</button><button class="btn alt" style="flex:1;min-width:120px" onclick="AHIA_BULK_SET_PUPIL_PUBLICATION(false)">Unpublish selected</button></div><div class="mu" id="ahiaPupilPubMessage" role="status" style="margin-top:7px"></div></div>`:''}
  <details class="card" ${mp?"open":""} ontoggle="mp=this.open?1:0"><summary><b>Add or import pupils</b></summary>
- <div style="display:flex;gap:6px;margin-top:10px"><input id="np" placeholder="New pupil full name"><select id="ng" style="width:auto"><option value="">Sex</option><option>M</option><option>F</option></select><button class="btn" style="width:auto;margin:0" onclick="addP()">Add</button></div>${S.length?`<button class="x" style="margin-top:8px" onclick="delAll(this)">Remove all ${S.length} pupils</button>`:""}
+ <div style="display:flex;gap:6px;margin-top:10px"><input id="np" placeholder="New pupil full name"><select id="ng" style="width:auto"><option value="">Sex</option><option>M</option><option>F</option></select><button class="btn" style="width:auto;margin:0" onclick="addP()">Add</button></div>${window.AHIA_IS_ADMIN&&S.length?`<button class="x" style="margin-top:8px" onclick="delAll(this)">Remove all ${S.length} pupils</button>`:""}
  <div class="mu" style="margin:12px 0 4px">Import pupils (Excel .xlsx, CSV or pasted names)</div>
  <label for="imf" class="btn alt" style="display:block;text-align:center;cursor:pointer;margin-top:0">📁 Choose file</label><input type="file" id="imf" accept=".xlsx,.csv,.txt,text/csv,text/plain,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onchange="impFile(this)" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
  <textarea id="imt" rows="3" placeholder="Or paste names here, one per line" style="margin-top:6px;width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px"></textarea>
