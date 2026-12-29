@@ -187,8 +187,21 @@
       const alreadyEnrolled = !!studentId;
       if (!studentId) {
         if (!isAdmin && !assignedSectionIds.has(sectionId)) throw new Error('You can only add pupils to a class assigned to you.');
+        // Allocate a permanent admission number from the registration-year
+        // counter. The database RPC makes allocation safe across classes/users.
+        const registrationYear = new Date().getFullYear();
+        const admissionResult = await client.rpc('next_admission_number', {
+          p_registration_year: registrationYear
+        });
+        if (admissionResult.error) throw admissionResult.error;
+        const admissionNumber = admissionResult.data;
+        if (typeof admissionNumber !== 'string' || !/^AIA\/CON\/\d{2}\/\d{3,}$/.test(admissionNumber)) {
+          throw new Error('The admission-number generator returned an invalid number.');
+        }
+        pupil.id = admissionNumber;
+
         const created = await client.from('students').insert({
-          admission_number: pupil.id, full_name: pupil.n,
+          admission_number: admissionNumber, full_name: pupil.n,
           gender: pupil.g === 'M' ? 'Male' : pupil.g === 'F' ? 'Female' : null,
           date_of_birth: pupil.dob || null, section_id: sectionId, active: true
         }).select('id').single();
