@@ -1,29 +1,25 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#5C1226"><title>Teacher Management — Al-Hikmah</title>
-<style>:root{font-family:system-ui;color:#222;background:#f7f2f2}body{margin:0;padding:16px;max-width:760px;margin:auto}h1{font-size:21px;color:#5C1226}.card{background:white;border:1px solid #e0e5e2;border-radius:14px;padding:14px;margin:12px 0}label{display:block;font-size:13px;margin:10px 0 4px}input,select{width:100%;box-sizing:border-box;padding:11px;border:1px solid #ccd0d0;border-radius:9px;font:inherit}.btn{border:0;border-radius:9px;background:#7A1D35;color:white;padding:11px 14px;font:600 14px system-ui;cursor:pointer;margin-top:10px}.alt{background:white;color:#7A1D35;border:1px solid #7A1D35}.muted{color:#667;font-size:13px}.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.item{border-top:1px solid #eee;padding:10px 0}.danger{background:#9b2424}.status{font-size:13px;white-space:pre-wrap;margin-top:8px}</style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script></head><body>
-<a href="manager.html">← Back to Result Manager</a><h1>Teacher Management</h1><p class="muted">Only administrators can register teachers and assign classes. Teachers can enter scores for every subject in their assigned class.</p>
-<div class="card"><b>Register a teacher</b><label>Teacher full name</label><input id="name" autocomplete="name"><label>Email address</label><input id="email" type="email" autocomplete="email"><label>Temporary password (at least 8 characters)</label><input id="password" type="password" minlength="8"><button class="btn" id="create">Register teacher</button><div class="status" id="createMsg"></div></div>
-<div class="card"><b>Assign a teacher to a class</b><label>Teacher</label><select id="teacher"><option value="">Loading teachers…</option></select><div class="row"><button class="btn danger" id="deactivate">Deactivate selected teacher</button><button class="btn alt" id="reactivate">Reactivate selected teacher</button></div><div class="muted">Deactivated accounts cannot sign in. Reactivate an account when needed.</div><label>Academic year</label><select id="year"></select><label>Term</label><select id="term"><option value="1">First Term</option><option value="2">Second Term</option><option value="3">Third Term</option></select><label>Class</label><select id="class"></select><label>Arm</label><select id="arm"></select><button class="btn" id="assign">Assign teacher to this class</button><div class="status" id="assignMsg"></div></div>
-<div class="card"><b>Current class assignments</b><div class="muted">Assignments are attached to a class section and term. Add an assignment for each term when needed.</div><div id="assignments" class="muted">Loading…</div></div>
-<script>
-(async()=>{
- const $=id=>document.getElementById(id), client=window.supabase.createClient(window.AHIA_SUPABASE_URL,window.AHIA_SUPABASE_PUBLISHABLE_KEY);
- const {data:{session}}=await client.auth.getSession(); if(!session){location.href='index.html#staff-login';return;}
- const me=await client.from('profiles').select('role').eq('id',session.user.id).single(); if(me.error||me.data.role!=='admin'){document.body.innerHTML='<h2>Administrator access only</h2><a href="manager.html">Back</a>';return;}
- const say=(id,msg)=>$(id).textContent=msg;
- async function edge(body){const {data,error}=await client.functions.invoke('admin-manage-teacher',{body});if(error)throw error; if(data?.error)throw new Error(data.error);return data;}
- let teachers=[], sections=[];
- async function loadTeachers(){const r=await client.from('profiles').select('id,full_name,role').eq('role','teacher').order('full_name');if(r.error)throw r.error;teachers=r.data||[]; $('teacher').innerHTML='<option value="">Choose teacher</option>'+teachers.map(t=>`<option value="${t.id}">${escapeHtml(t.full_name||'Teacher')}</option>`).join('');}
- function escapeHtml(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
- async function loadSections(){const ss=await client.from('academic_sessions').select('id,name').order('name');if(ss.error)throw ss.error;$('year').innerHTML=(ss.data||[]).map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('');await fillTerms();}
- async function fillTerms(){const sid=$('year').value;if(!sid)return;const t=await client.from('academic_terms').select('id,term_number').eq('session_id',sid).order('term_number');if(t.error)throw t.error;const termNo=Number($('term').value);const chosen=(t.data||[]).find(x=>Number(x.term_number)===termNo);if(!chosen){$('class').innerHTML='';return;}const s=await client.from('class_sections').select('id,class_level_id,arm').eq('term_id',chosen.id).order('arm');if(s.error)throw s.error;const levels=await client.from('class_levels').select('id,name').order('sort_order');if(levels.error)throw levels.error;const map=Object.fromEntries((levels.data||[]).map(x=>[x.id,x.name]));sections=(s.data||[]).map(x=>({...x,class_name:map[x.class_level_id]})).filter(x=>x.class_name);$('class').innerHTML=[...new Set(sections.map(x=>x.class_name))].map(n=>`<option>${escapeHtml(n)}</option>`).join('');fillArms();}
- function fillArms(){const cls=$('class').value;const arms=sections.filter(x=>x.class_name===cls);$('arm').innerHTML=arms.map(x=>`<option value="${x.id}">${escapeHtml(x.arm)}</option>`).join('');}
- async function loadAssignments(){const a=await client.from('class_teacher_assignments').select('teacher_id,section_id,created_at').order('created_at',{ascending:false});if(a.error)throw a.error;const tids=[...new Set((a.data||[]).map(x=>x.teacher_id))],sids=[...new Set((a.data||[]).map(x=>x.section_id))];const [pr,sr]=await Promise.all([tids.length?client.from('profiles').select('id,full_name').in('id',tids):Promise.resolve({data:[]}),sids.length?client.from('class_sections').select('id,class_level_id,arm,term_id').in('id',sids):Promise.resolve({data:[]})]);if(pr.error)throw pr.error;if(sr.error)throw sr.error;const lids=[...new Set((sr.data||[]).map(x=>x.class_level_id))],tids2=[...new Set((sr.data||[]).map(x=>x.term_id))];const [lr,tr]=await Promise.all([lids.length?client.from('class_levels').select('id,name').in('id',lids):Promise.resolve({data:[]}),tids2.length?client.from('academic_terms').select('id,term_number,session_id').in('id',tids2):Promise.resolve({data:[]})]);if(lr.error)throw lr.error;if(tr.error)throw tr.error;const sesIds=[...new Set((tr.data||[]).map(x=>x.session_id))];const ses=sesIds.length?await client.from('academic_sessions').select('id,name').in('id',sesIds):{data:[]};if(ses.error)throw ses.error;const by=(arr,k,v)=>Object.fromEntries((arr||[]).map(x=>[x[k],x[v]]));const names=by(pr.data,'id','full_name'),levels=by(lr.data,'id','name'),terms=by(tr.data,'id','term_number'),sessionNames=by(ses.data,'id','name'),termSessions=by(tr.data,'id','session_id');$('assignments').innerHTML=(a.data||[]).map(x=>{const sec=(sr.data||[]).find(z=>z.id===x.section_id);if(!sec)return '';const label=`${names[x.teacher_id]||'Teacher'} — ${levels[sec.class_level_id]||'Class'} (${sec.arm}) — ${sessionNames[termSessions[sec.term_id]]||''}, Term ${terms[sec.term_id]||''}`;return `<div class="item row"><span>${escapeHtml(label)}</span><button class="btn alt" data-remove="${x.teacher_id}|${x.section_id}">Remove</button></div>`;}).join('')||'No class assignments yet.';$('assignments').querySelectorAll('[data-remove]').forEach(b=>b.onclick=async()=>{const [teacher_id,section_id]=b.dataset.remove.split('|');if(!confirm('Remove this teacher assignment?'))return;const d=await client.from('class_teacher_assignments').delete().eq('teacher_id',teacher_id).eq('section_id',section_id);if(d.error){alert(d.error.message);return;}await loadAssignments();});}
- $('deactivate').onclick=async()=>{const user_id=$('teacher').value;if(!user_id){say('assignMsg','Choose a teacher first.');return;}if(!confirm('Deactivate this teacher account?'))return;try{await edge({action:'set_active',user_id,active:false});say('assignMsg','Teacher account deactivated.');}catch(e){say('assignMsg',e.message||'Could not deactivate account.');}};
- $('reactivate').onclick=async()=>{const user_id=$('teacher').value;if(!user_id){say('assignMsg','Choose a teacher first.');return;}try{await edge({action:'set_active',user_id,active:true});say('assignMsg','Teacher account reactivated.');}catch(e){say('assignMsg',e.message||'Could not reactivate account.');}};
- $('create').onclick=async()=>{const b=$('create');b.disabled=true;say('createMsg','Registering…');try{const result=await edge({action:'create',full_name:$('name').value,email:$('email').value,password:$('password').value});say('createMsg','Teacher account created: '+result.teacher.email);$('name').value='';$('email').value='';$('password').value='';await loadTeachers();}catch(e){say('createMsg',e.message||'Could not register teacher.');}finally{b.disabled=false;}};
- $('assign').onclick=async()=>{const teacher_id=$('teacher').value,section_id=$('arm').value;if(!teacher_id||!section_id){say('assignMsg','Choose a teacher and class first.');return;}const existing=await client.from('class_teacher_assignments').select('section_id').eq('teacher_id',teacher_id).eq('section_id',section_id).maybeSingle();if(existing.error){say('assignMsg',existing.error.message);return;}if(!existing.data){const r=await client.from('class_teacher_assignments').insert({teacher_id,section_id,assigned_by:session.user.id});if(r.error){say('assignMsg',r.error.message);return;}}say('assignMsg','Teacher assigned successfully.');await loadAssignments();};
- $('year').onchange=fillTerms;$('term').onchange=fillTerms;$('class').onchange=fillArms;
- try{await loadTeachers();await loadSections();await loadAssignments();}catch(e){say('assignMsg',e.message||'Unable to load teacher management data.');}
-})();
-</script></body></html>
+# Teacher Management — Al-Hikmah
+
+[← Back to Result Manager](manager.html)
+
+# Teacher Management
+
+Only administrators can register teachers and assign classes. Teachers can enter scores for every subject in their assigned class.
+
+**Register a teacher**Teacher full nameEmail addressTemporary password (at least 8 characters)
+
+**Assign a teacher to a class**Teacher
+
+Deactivated accounts cannot sign in. Reactivate an account when needed.
+
+New password for selected teacher (at least 8 characters)
+
+Permanent deletion removes the teacher's login, profile and class assignments. Existing pupil records, scores and reports are preserved.
+
+Academic yearTermClassArm
+
+**Current class assignments**
+
+Assignments are attached to a class section and term. Add an assignment for each term when needed.
+
+Loading…
